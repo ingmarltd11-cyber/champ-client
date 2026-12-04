@@ -1,9 +1,13 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.fabricmc.net/' }
+        maven { name = 'Fabric'; url = uri('https://maven.fabricmc.net/') }
         gradlePluginPortal()
         mavenCentral()
     }
+    plugins {
+        id 'net.fabricmc.fabric-loom-remap' version '1.16.3'
+    }
 }
 
-rootProject.name = 'champ-client'
+rootProject.name = 'champ'
+include 'libs:jsvg', 'libs:rhino'
