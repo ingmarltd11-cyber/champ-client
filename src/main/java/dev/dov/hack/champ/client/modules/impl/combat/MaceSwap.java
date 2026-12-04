@@ -27,7 +27,6 @@ import dev.dov.hack.champ.client.settings.FloatSetting;
 import dev.dov.hack.champ.client.settings.HotbarSlotsSetting;
 import dev.dov.hack.champ.client.settings.ItemListSetting;
 import dev.dov.hack.champ.client.settings.NamedRangeGroupSetting;
-import dev.dov.hack.champ.client.settings.range.NamedRange;
 import dev.dov.hack.champ.client.utils.interaction.EntityInteractions;
 import dev.dov.hack.champ.client.utils.items.InventoryItems;
 import dev.dov.hack.champ.client.utils.items.ItemGroups;
@@ -35,19 +34,14 @@ import dev.dov.hack.champ.client.utils.targeting.AttackEvaluation;
 import dev.dov.hack.champ.client.utils.targeting.EntityPredicates;
 import dev.dov.hack.champ.client.utils.targeting.TargetSelection;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.MaceItem;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.hit.EntityHitResult;
 
 public class MaceSwap extends Module {
@@ -57,18 +51,8 @@ public class MaceSwap extends Module {
     public static FloatRangeSetting delay;
     public static ItemListSetting itemWhitelist;
     public static HotbarSlotsSetting hotbarWhitelist;
-    private static final float SMASH_THRESHOLD = 1.5f;
-    private static final float BREACH_UPPER_BOUND = 7.0f;
-    private static final float MAXIMUM_FALL_DISTANCE = 20.0f;
-    private static final NamedRange breachRange = new NamedRange(literal("Breach"), SMASH_THRESHOLD, BREACH_UPPER_BOUND);
-    private static final NamedRange windBurstRange = new NamedRange(literal("Wind Burst"), SMASH_THRESHOLD, MAXIMUM_FALL_DISTANCE);
-    private static final NamedRange densityRange = new NamedRange(literal("Density"), SMASH_THRESHOLD, MAXIMUM_FALL_DISTANCE);
-    private static final NamedRange fallbackRange = new NamedRange(literal("Fallback")).disabled();
-    public static NamedRangeGroupSetting maceSwapRanges = new NamedRangeGroupSetting(literal("Priority Order"), breachRange, windBurstRange, densityRange, fallbackRange)
-        .bounds(literal("Fall Distance"), 0.0f, MAXIMUM_FALL_DISTANCE, 0.1f, literal(" Blocks"))
-        .band(literal("Any"), 0.0f, MAXIMUM_FALL_DISTANCE)
-        .band(literal("Smash"), SMASH_THRESHOLD, MAXIMUM_FALL_DISTANCE)
-        .band(literal("Ground"), 0.0f, SMASH_THRESHOLD);
+    private static final MacePriority priority = new MacePriority();
+    public static NamedRangeGroupSetting maceSwapRanges = priority.setting;
     public static BooleanSetting stunSlam;
     public static FloatRangeSetting stunSwitchDelay;
     public static BooleanSetting spearDTap;
@@ -232,7 +216,7 @@ public class MaceSwap extends Module {
         if (!TargetSelection.isValidTarget(target)) return -1;
         if (target instanceof PlayerEntity player && EntityPredicates.isBlocking(player)
                 && !EntityPredicates.isOutsideBlockingArc(player)) return -1;
-        int slot = findPriorityMace();
+        int slot = priority.findSlot();
         if (slot == -1 || DeferredActionQueue.contains(this)
                 || client.player.getInventory().getSelectedSlot() == slot) return -1;
         return slot;
@@ -267,7 +251,7 @@ public class MaceSwap extends Module {
         Targets.currentTarget = null;
         if (tracked == null || tracked.getId() != target.getId()) return;
         if (!InventoryItems.holdsAxe() || !TargetSelection.isValidTarget(target)) return;
-        int slot = findPriorityMace();
+        int slot = priority.findSlot();
         if (slot == -1) return;
         int ticks = Math.max(1, Math.round(stunSwitchDelay.sampleGaussian()));
         scheduledMaceSlot = slot;
@@ -284,53 +268,6 @@ public class MaceSwap extends Module {
         attackPending = true;
         lastSwapTick = client.player.age;
         Targets.shieldBreakActive = true;
-    }
-
-    private int findPriorityMace() {
-        float fallDistance = (float) client.player.fallDistance;
-        for (NamedRange range : maceSwapRanges.getRanges()) {
-            if (!range.isEnabled() || !maceSwapRanges.contains(range, fallDistance)) continue;
-            int slot = findBestMace(enchantmentFor(range));
-            if (slot != -1) return slot;
-        }
-        return -1;
-    }
-
-    private static int findBestMace(RegistryKey<Enchantment> enchantment) {
-        int bestSlot = -1;
-        int bestLevel = 0;
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = client.player.getInventory().getStack(slot);
-            if (!(stack.getItem() instanceof MaceItem) || hasDisabledEnchantment(stack)) continue;
-            int level = enchantment == null ? (hasNoConfiguredEnchantment(stack) ? 1 : 0)
-                : InventoryItems.getEnchantmentLevel(stack, enchantment);
-            if (level > bestLevel) { bestSlot = slot; bestLevel = level; }
-        }
-        return bestSlot;
-    }
-
-    private static boolean hasDisabledEnchantment(ItemStack stack) {
-        for (NamedRange range : maceSwapRanges.getRanges()) {
-            RegistryKey<Enchantment> enchantment = enchantmentFor(range);
-            if (enchantment != null && !range.isEnabled()
-                    && InventoryItems.getEnchantmentLevel(stack, enchantment) > 0) return true;
-        }
-        return false;
-    }
-
-    private static boolean hasNoConfiguredEnchantment(ItemStack stack) {
-        for (NamedRange range : maceSwapRanges.getRanges()) {
-            RegistryKey<Enchantment> enchantment = enchantmentFor(range);
-            if (enchantment != null && InventoryItems.getEnchantmentLevel(stack, enchantment) > 0) return false;
-        }
-        return true;
-    }
-
-    private static RegistryKey<Enchantment> enchantmentFor(NamedRange range) {
-        if (range == densityRange) return Enchantments.DENSITY;
-        if (range == breachRange) return Enchantments.BREACH;
-        if (range == windBurstRange) return Enchantments.WIND_BURST;
-        return null;
     }
 
     public int getStunDelayTicks(LivingEntity target) {

@@ -1,6 +1,5 @@
 package dev.dov.hack.champ.client.modules.impl.combat;
 
-import dev.dov.hack.champ.client.ChampClient;
 import dev.dov.hack.champ.client.init.CatalogSettings;
 import dev.dov.hack.champ.client.init.CatalogText;
 import dev.dov.hack.champ.client.event.EventPriority;
@@ -44,6 +43,10 @@ import dev.dov.hack.champ.client.utils.targeting.AimPointMode;
 import dev.dov.hack.champ.client.utils.targeting.AimPointSettings;
 import dev.dov.hack.champ.client.utils.targeting.EntityRaycasts;
 import dev.dov.hack.champ.client.utils.targeting.TargetSelection;
+import dev.dov.hack.champ.client.settings.ItemListSetting;
+import dev.dov.hack.champ.client.settings.HotbarSlotsSetting;
+import dev.dov.hack.champ.client.event.interaction.ItemUsageTickEvent;
+import dev.dov.hack.champ.client.utils.interaction.EntityInteractions;
 import java.util.List;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.LivingEntity;
@@ -88,6 +91,17 @@ public class AutoMace extends Module {
     private static FloatSetting lateWindow;
     private static BooleanSetting reEquipElytra;
 
+    private final MacePriority priority = new MacePriority(true);
+    private final ItemListSetting allowedItems = new ItemListSetting("Item Whitelist");
+    private final HotbarSlotsSetting allowedSlots = new HotbarSlotsSetting("Hotbar Whitelist");
+    private final BooleanSetting spearTap = new BooleanSetting("Spear D-tap", true);
+    private final FloatSetting minimumDamage = new FloatSetting("Minimum Damage", 10f, 0f, 35f, 1f);
+    private final FloatRangeSetting stunDelay = new FloatRangeSetting("Stun Switch Delay", 1f, 1f, 1f, 20f, 1f, " Ticks");
+    private final FloatRangeSetting returnDelay = new FloatRangeSetting("Delay", 0f, 0f, 0f, 20f, 1f, " Ticks");
+    private final ChoiceSetting returnTo = new ChoiceSetting("Return To", "Original", "Original", "Slot", "Item");
+    private final HotbarSlotsSetting returnSlots = new HotbarSlotsSetting("Return Slots");
+    private final ItemListSetting returnItems = new ItemListSetting("Return Items");
+    private boolean spearStrike;
     private final BooleanSetting silentSwap = new BooleanSetting("Silent Swap", false);
     private final BooleanSetting swapBack = new BooleanSetting("Swap Back", true);
     private final IntSetting swapDelay = new IntSetting("Swap Delay", 0, 0, 500, "ms");
@@ -136,6 +150,25 @@ public class AutoMace extends Module {
     private void configureSettings() {
         workWithMaceSwap.description("Select a mace from your hotbar for a smash.");
         settings.addAll(List.of(silentSwap, swapDelay, swapBack, backDelay, stunSlam, stunMode, stunKey, chance));
+        settings.addAll(List.of(priority.setting, allowedItems, allowedSlots, spearTap, minimumDamage,
+                stunDelay, returnDelay, returnTo, returnSlots, returnItems));
+        priority.setting.tooltip("Mace Priority");
+        allowedItems.tooltip("Conditions");
+        allowedSlots.tooltip("Conditions");
+        spearTap.tooltip("Spear D-tap");
+        minimumDamage.tooltip("Spear D-tap");
+        minimumDamage.setVisibilityPredicate(v -> spearTap.getValue());
+        stunDelay.tooltip("Stun Slam");
+        stunDelay.setVisibilityPredicate(v -> stunSlam.getValue());
+        returnDelay.tooltip("Return");
+        returnDelay.description("Extra delay in ticks before returning after a successful smash.");
+        returnDelay.setVisibilityPredicate(v -> swapBack.getValue());
+        returnTo.tooltip("Return");
+        returnTo.setVisibilityPredicate(v -> swapBack.getValue());
+        returnSlots.tooltip("Return");
+        returnItems.tooltip("Return");
+        returnSlots.setVisibilityPredicate(v -> swapBack.getValue() && returnTo.isSelected("Slot"));
+        returnItems.setVisibilityPredicate(v -> swapBack.getValue() && returnTo.isSelected("Item"));
         backDelay.setVisibilityPredicate(v -> swapBack.getValue());
         stunMode.setVisibilityPredicate(v -> stunSlam.getValue());
         stunKey.setVisibilityPredicate(v -> stunSlam.getValue() && stunMode.isSelected("Hold Key"));
@@ -262,6 +295,7 @@ public class AutoMace extends Module {
     private void onHandleInput(HandleInputEvent.Pre event) {
         if (trackedPlayer != client.player) {
             resetFlightState(true);
+            spearStrike = false;
             strike = null;
             strikeTarget = null;
             trackedPlayer = client.player;
@@ -291,7 +325,7 @@ public class AutoMace extends Module {
             return;
         }
         LivingEntity target = attackTarget();
-        if (target == null || !client.player.isAlive() || client.player.isUsingItem() || !isSmashReady() || MinecraftRenderState.getScreen() != null
+        if (target == null || !client.player.isAlive() || client.player.isUsingItem() || (!spearStrike && !isSmashReady()) || MinecraftRenderState.getScreen() != null
                 || hasEquipmentSwap() || DeferredActionQueue.hasPendingActions()
                 || (strike != null && strikeTarget != target)) {
             finishStrike(true);
@@ -299,8 +333,7 @@ public class AutoMace extends Module {
         }
         if (strike == null) {
             if (!attackTimer.hasElapsedMillis((double) attackDelayMillis)) return;
-            maceSlot = InventoryItems.mainHandStack().isOf(Items.MACE) ? selected
-                    : workWithMaceSwap.getValue() ? InventoryItems.findMaceWithEnchantmentInHotbar(null, true) : -1;
+            maceSlot = selectMace();
             if (maceSlot < 0) return;
             strikeTarget = target;
             startSlot = shownSlot = selected;
@@ -332,12 +365,12 @@ public class AutoMace extends Module {
         shownSlot = hidden ? startSlot : slot;
         if (axe) {
             strike = Strike.MACE;
-            readyAt = now + Math.max(swapDelay.getValue(), 50L * Math.max(1, Math.round(MaceSwap.stunSwitchDelay.sampleGaussian())));
+            readyAt = now + Math.max(swapDelay.getValue(), 50L * Math.max(1, Math.round(stunDelay.sampleGaussian())));
         } else {
             resetAttackTimer();
             strike = Strike.RETURN;
-            readyAt = now + backDelay.getValue();
-            if (!restore || backDelay.getValue() == 0) finishStrike(restore);
+            readyAt = now + backDelay.getValue() + 50L * Math.round(returnDelay.sampleGaussian());
+            if (!restore || now >= readyAt) finishStrike(restore);
         }
     }
 
@@ -350,10 +383,11 @@ public class AutoMace extends Module {
         if (strike == null) return;
         if (client.player == trackedPlayer && client.player != null && client.interactionManager != null) {
             if (client.player.getInventory().getSelectedSlot() == shownSlot) {
-                InventoryItems.selectHotbarSlot(returnSlot ? startSlot : maceSlot);
+                InventoryItems.selectHotbarSlot(returnSlot ? (strike == Strike.RETURN ? configuredReturnSlot() : startSlot) : maceSlot);
             }
             ((ClientPlayerInteractionManagerAccessor) client.interactionManager).invokeSyncSelectedSlot();
         }
+        spearStrike = false;
         strike = null;
         strikeTarget = null;
     }
@@ -554,9 +588,8 @@ public class AutoMace extends Module {
         Box bounds = MovementSimulation.sampleBounds(first).union(MovementSimulation.sampleBounds(second));
         double minimumFall = Math.max(MINIMUM_SMASH_DISTANCE, fallDistance.getValue());
         int lastTick = Math.round(lateWindow.getValue());
-        MaceSwap swap = (MaceSwap) ChampClient.ModuleManager.findFeature(MaceSwap.class);
         for (LivingEntity target : predictionTargets(bounds)) {
-            int followupTicks = swap == null ? 0 : swap.getStunDelayTicks(target);
+            int followupTicks = stunSlam.getValue() && blocking(target) ? Math.round(stunDelay.getUpper()) : 0;
             TickWindow window = new TickWindow(EQUIPMENT_FINISH_TICK, lastTick, followupTicks);
             if (MovementSimulation.canHitWithinWindow(first, target, minimumFall, range.getValue(), window)
                     && MovementSimulation.canHitWithinWindow(second, target, minimumFall, range.getValue(), window)) {
@@ -686,15 +719,43 @@ public class AutoMace extends Module {
         return !target.isAlive() || target.isRemoved() ? null : target;
     }
 
-    private boolean canUseMace() {
-        ItemStack held = InventoryItems.mainHandStack();
-        if (held.isOf(Items.MACE)) {
-            return true;
-        }
+    private int selectMace() {
         if (!workWithMaceSwap.getValue()) {
-            return false;
+            return InventoryItems.mainHandStack().isOf(Items.MACE) ? client.player.getInventory().getSelectedSlot() : -1;
         }
-        return InventoryItems.findMaceWithEnchantmentInHotbar(null, true) != -1;
+        if (!allowedItems.acceptsHeldItem() || !allowedSlots.permitsCurrentSlot()) return -1;
+        return priority.findSlot();
+    }
+
+    private boolean canUseMace() { return selectMace() >= 0; }
+
+    @Subscribe
+    private void onSpearUse(ItemUsageTickEvent event) {
+        if (disablePending || isOutsideWorld() || event.getUser() != client.player || strike != null
+                || !workWithMaceSwap.getValue() || !spearTap.getValue() || !InventoryItems.isSpear(event.getStack().getItem())
+                || hasEquipmentSwap() || DeferredActionQueue.hasPendingActions() || MinecraftRenderState.getScreen() != null) return;
+        LivingEntity target = attackTarget();
+        if (target == null || !attackTimer.hasElapsedMillis((double) attackDelayMillis)) return;
+        for (var hit : event.getAttackEvaluations()) {
+            if (hit.target() != target || !hit.isAvailable() || !hit.damage() || hit.damageAmount() < minimumDamage.getValue()) continue;
+            maceSlot = selectMace();
+            if (maceSlot < 0) return;
+            EntityInteractions.stopUsingItem();
+            startSlot = shownSlot = client.player.getInventory().getSelectedSlot();
+            hidden = silentSwap.getValue();
+            restore = swapBack.getValue();
+            strikeTarget = target;
+            spearStrike = true;
+            strike = Strike.MACE;
+            readyAt = System.nanoTime() / 1_000_000L + swapDelay.getValue();
+            return;
+        }
+    }
+
+    private int configuredReturnSlot() {
+        int slot = returnTo.isSelected("Slot") ? returnSlots.chooseSelectedSlot()
+                : returnTo.isSelected("Item") ? InventoryItems.findStackInHotbar(stack -> returnItems.isEntrySelected(stack.getItem())) : startSlot;
+        return slot >= 0 ? slot : startSlot;
     }
 
     private void releaseOrCancelRotation() {
