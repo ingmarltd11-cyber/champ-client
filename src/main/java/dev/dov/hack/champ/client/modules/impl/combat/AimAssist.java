@@ -147,8 +147,15 @@ public class AimAssist extends Module {
             clearAim();
             return;
         }
-        boolean aimed = rotations().aim(this, RotationPriority.NORMAL, target, new AimPointSettings(aimVector.isSelected(CLOSEST) ? AimPointMode.CLOSEST : AimPointMode.STRAIGHT, multipoint.getValue(), random.getValue(), throughWalls.getValue()), new RotationSettings(silentRotations.getValue() ? RotationVisibility.SILENT : RotationVisibility.VISIBLE, transition(), horizontalSpeed.getValue() * 20.0F, verticalSpeed.getValue() * 20.0F));
+        boolean aimed = rotations().aim(this, RotationPriority.NORMAL, target, new AimPointSettings(selectedAimPoint(), multipoint.getValue(), random.getValue(), throughWalls.getValue()), new RotationSettings(silentRotations.getValue() ? RotationVisibility.SILENT : RotationVisibility.VISIBLE, transition(), horizontalSpeed.getValue() * 20.0F, verticalSpeed.getValue() * 20.0F));
         if (!aimed) clearAim();
+    }
+
+    private static AimPointMode selectedAimPoint() {
+        for (AimPointMode mode : AimPointMode.values()) {
+            if (aimVector.isSelected(mode.name())) return mode;
+        }
+        return AimPointMode.STRAIGHT;
     }
 
     private void clearAim() {

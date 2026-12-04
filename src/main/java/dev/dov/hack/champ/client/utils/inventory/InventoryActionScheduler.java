@@ -386,10 +386,22 @@ public final class InventoryActionScheduler {
         stateDelay = sampleSilentMoveDelay();
         silentTimer.reset();
     }
+    private boolean openedVisibleInventory;
+    private void closeSilentSession() {
+        if (openedVisibleInventory) {
+            if (isInventoryScreen()) CLIENT.player.closeHandledScreen();
+            openedVisibleInventory = false;
+        } else {
+            sendClosePacket(CLIENT.player.currentScreenHandler.syncId);
+        }
+    }
+
     private void advanceSilent() {
         if (state == InventoryActionState.WAIT_BEFORE_OPEN) {
             if (!silentTimer.hasElapsedMillis((double) stateDelay)) { return; }
-            CLIENT.player.openRidingInventory();
+            openedVisibleInventory = dev.dov.hack.champ.client.modules.internals.SilentAim.forceVisible();
+            if (openedVisibleInventory) MinecraftRenderState.setScreen(new InventoryScreen(CLIENT.player));
+            else CLIENT.player.openRidingInventory();
             state = InventoryActionState.WAIT_AFTER_OPEN;
             afterOpenTimer.reset();
             return;
@@ -406,7 +418,7 @@ public final class InventoryActionScheduler {
         }
         if (state == InventoryActionState.WAIT_BEFORE_CLOSE) {
             if (!silentTimer.hasElapsedMillis((double) stateDelay)) { return; }
-            sendClosePacket(CLIENT.player.currentScreenHandler.syncId);
+            closeSilentSession();
             resetSilentState();
         }
     }
@@ -417,7 +429,7 @@ public final class InventoryActionScheduler {
     }
     private void abortSilent() {
         if (state == InventoryActionState.WAIT_AFTER_OPEN || state == InventoryActionState.WAIT_BEFORE_CLOSE) {
-            sendClosePacket(CLIENT.player.currentScreenHandler.syncId);
+            closeSilentSession();
         }
         resetSilentState();
     }
@@ -426,7 +438,7 @@ public final class InventoryActionScheduler {
     private boolean isHoverSelection() { return usesVisibleSelection() && selectionMode.isSelected(HOVER); }
     private boolean isCursorSelection() { return usesVisibleSelection() && selectionMode.isSelected(CURSOR_SIMULATION); }
     private boolean cursorBusy() { return cursorMoving || cursorClickPending; }
-    private void resetSilentState() { state = InventoryActionState.IDLE; pendingSource = -1; pendingTarget = -1; stateDelay = 0L; }
+    private void resetSilentState() { openedVisibleInventory = false; state = InventoryActionState.IDLE; pendingSource = -1; pendingTarget = -1; stateDelay = 0L; }
     private void cancelCursor() {
         cursorMoving = false; cursorClickPending = false; cursorStartedAt = 0L; cursorDuration = 0L;
         cursorSource = -1; cursorTarget = -1;

@@ -1,5 +1,7 @@
 package dev.dov.hack.champ.client.modules.impl.combat;
 
+import dev.dov.hack.champ.client.modules.internals.SilentAim;
+
 import dev.dov.hack.champ.client.init.CatalogSettings;
 import dev.dov.hack.champ.client.init.CatalogText;
 import dev.dov.hack.champ.client.event.EventPriority;
@@ -149,9 +151,10 @@ public class AutoMace extends Module {
 
     private void configureSettings() {
         workWithMaceSwap.description("Select a mace from your hotbar for a smash.");
-        settings.addAll(List.of(silentSwap, swapDelay, swapBack, backDelay, stunSlam, stunMode, stunKey, chance));
+        settings.addAll(List.of(silentSwap, swapDelay, swapBack, backDelay));
         settings.addAll(List.of(priority.setting, allowedItems, allowedSlots, spearTap, minimumDamage,
-                stunDelay, returnDelay, returnTo, returnSlots, returnItems));
+                returnDelay, returnTo, returnSlots, returnItems));
+        settings.addAll(List.of(stunSlam, stunMode, stunKey, chance, stunDelay));
         priority.setting.tooltip("Mace Priority");
         allowedItems.tooltip("Conditions");
         allowedSlots.tooltip("Conditions");
@@ -337,7 +340,7 @@ public class AutoMace extends Module {
             if (maceSlot < 0) return;
             strikeTarget = target;
             startSlot = shownSlot = selected;
-            hidden = silentSwap.getValue();
+            hidden = (silentSwap.getValue() && !SilentAim.forceVisible());
             restore = swapBack.getValue();
             axeSlot = InventoryItems.findStackInHotbar(InventoryItems::isAxe);
             boolean stun = axeSlot >= 0 && stunSlam.getValue() && blocking(target)
@@ -370,6 +373,7 @@ public class AutoMace extends Module {
             resetAttackTimer();
             strike = Strike.RETURN;
             readyAt = now + backDelay.getValue() + 50L * Math.round(returnDelay.sampleGaussian());
+            if (restore && silentSwap.getValue() && SilentAim.forceVisible()) readyAt = Math.max(readyAt, now + 50L);
             if (!restore || now >= readyAt) finishStrike(restore);
         }
     }
@@ -742,7 +746,7 @@ public class AutoMace extends Module {
             if (maceSlot < 0) return;
             EntityInteractions.stopUsingItem();
             startSlot = shownSlot = client.player.getInventory().getSelectedSlot();
-            hidden = silentSwap.getValue();
+            hidden = (silentSwap.getValue() && !SilentAim.forceVisible());
             restore = swapBack.getValue();
             strikeTarget = target;
             spearStrike = true;

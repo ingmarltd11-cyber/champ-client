@@ -1,5 +1,7 @@
 package dev.dov.hack.champ.client.modules.impl.combat;
 
+import dev.dov.hack.champ.client.modules.internals.SilentAim;
+
 import static dev.dov.hack.champ.client.init.CatalogText.literal;
 
 import dev.dov.hack.champ.client.init.CatalogSettings;
@@ -43,7 +45,7 @@ public class TotemHit extends Module {
         knockbackSwordSlot = -1;
         swordSwapPending = false;
         lastSwordSwapTick = -1L;
-        delay.setVisibilityPredicate(ignored -> !silentSwap.getValue());
+        delay.setVisibilityPredicate(ignored -> !(silentSwap.getValue() && !SilentAim.forceVisible()));
         delay.tooltip(TIMING_SECTION);
     }
 
@@ -70,8 +72,9 @@ public class TotemHit extends Module {
             return;
         }
         knockbackSwordSlot = -1;
-        int delayTicks = silentSwap.getValue() ? 0 : (int) delay.sampleGaussian();
-        boolean restoreAll = !silentSwap.getValue();
+        int delayTicks = (silentSwap.getValue() && !SilentAim.forceVisible()) ? 0 : (int) delay.sampleGaussian();
+        if (silentSwap.getValue() && SilentAim.forceVisible()) delayTicks = Math.max(1, delayTicks);
+        boolean restoreAll = !(silentSwap.getValue() && !SilentAim.forceVisible());
         if (!DeferredActionQueue.select(this, event.slot, delayTicks, restoreAll, () -> hotbarActionActive = false)) {
             resetSwordSwap();
             return;

@@ -1,5 +1,7 @@
 package dev.dov.hack.champ.client.modules.impl.movement;
 
+import dev.dov.hack.champ.client.modules.internals.SilentAim;
+
 import dev.dov.hack.champ.client.init.CatalogSettings;
 import dev.dov.hack.champ.client.init.CatalogText;
 import dev.dov.hack.champ.client.event.Subscribe;
@@ -112,7 +114,7 @@ public class KeyCharge extends Module {
         if (slot == -1) return;
         if (!DeferredActionQueue.ensureSelected(this, slot, -1, false)) return;
         ((MinecraftClientAccessor) client).invokeDoItemUse();
-        if (silentSwap.getValue()) {
+        if ((silentSwap.getValue() && !SilentAim.forceVisible())) {
             DeferredActionQueue.finish(this, switchback.getValue());
         } else if (!switchback.getValue()) {
             DeferredActionQueue.finish(this, false);
@@ -155,7 +157,7 @@ public class KeyCharge extends Module {
     public void beforeInput(HandleInputEvent.Pre event) {
         if (isOutsideWorld()) return;
         if (client.currentScreen != null) return;
-        if (!switchback.getValue() || silentSwap.getValue()) return;
+        if (!switchback.getValue() || (silentSwap.getValue() && !SilentAim.forceVisible())) return;
         if (!DeferredActionQueue.contains(this)) return;
         if (chargeTimer.hasElapsedTicks(1)) DeferredActionQueue.finish(this);
     }

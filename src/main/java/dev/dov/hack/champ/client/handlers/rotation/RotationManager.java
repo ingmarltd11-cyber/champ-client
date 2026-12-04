@@ -1,5 +1,7 @@
 package dev.dov.hack.champ.client.handlers.rotation;
 
+import dev.dov.hack.champ.client.modules.internals.SilentAim;
+
 import dev.dov.hack.champ.client.ChampClient;
 import dev.dov.hack.champ.client.event.Event;
 
@@ -148,8 +150,15 @@ public final class RotationManager extends ClientHandler {
         savedRotation = currentRotation;
         savedSilentActive = silentActive;
         activeScope = new RotationScope(this);
-        prepareSilentRotation();
-        applyQuantized(rotation.relativeTo(currentRotation));
+        if (SilentAim.forceVisible()) {
+            stopSilentRotation();
+            savedSilentActive = false;
+            CLIENT.player.setYaw(rotation.yaw());
+            CLIENT.player.setPitch(rotation.pitch());
+        } else {
+            prepareSilentRotation();
+            applyQuantized(rotation.relativeTo(currentRotation));
+        }
         return Optional.of(activeScope);
     }
 
@@ -317,7 +326,7 @@ public final class RotationManager extends ClientHandler {
         if (settings == null || desired == null) return;
         float elapsed = activeRequest.elapsedSeconds(System.nanoTime());
         Rotation stepped = activeRequest.transition(current, desired, settings, elapsed);
-        if (settings.visibility() == RotationVisibility.SILENT || activeRequest.returning()) {
+        if (settings.visibility() == RotationVisibility.SILENT || (activeRequest.returning() && !SilentAim.forceVisible())) {
             applyQuantized(stepped);
         } else {
             boolean fineScale = CLIENT.options.getPerspective().isFirstPerson() && CLIENT.player.isUsingSpyglass();
@@ -330,7 +339,7 @@ public final class RotationManager extends ClientHandler {
                 float mouseX = (MathHelper.wrapDegrees(stepped.yaw() - current.yaw()) - pendingYaw) / step + mouseRemainderX;
                 float mouseY = (stepped.pitch() - current.pitch() - pendingPitch) / step + mouseRemainderY;
                 if (Math.abs(MathHelper.wrapDegrees(desired.yaw() - current.yaw())) < step * 0.5F) mouseX = 0.0F;
-                if (Math.abs(desired.pitch() - current.yaw()) < step * 0.5F) mouseY = 0.0F;
+                if (Math.abs(desired.pitch() - current.pitch()) < step * 0.5F) mouseY = 0.0F;
                 int wholeX = Math.round(mouseX);
                 int wholeY = Math.round(mouseY);
                 mouseRemainderX = mouseX - wholeX;

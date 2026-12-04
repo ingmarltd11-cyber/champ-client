@@ -56,8 +56,12 @@ public class SilentAim extends Module {
         return false;
     }
 
+    public static boolean forceVisible() {
+        return mode != null && mode.isSelected("Off");
+    }
+
     public boolean isCorrectionEnabled() {
-        return !mode.isSelected(MODE_NONE);
+        return !forceVisible() && !mode.isSelected(MODE_NONE);
     }
 
     public boolean shouldCorrectMovement() {

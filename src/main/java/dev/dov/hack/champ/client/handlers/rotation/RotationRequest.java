@@ -118,10 +118,19 @@ public final class RotationRequest {
             }
             case RANDOM -> RotationMath.randomPoint(box);
             case CENTER -> center;
-            case FEET -> new Vec3d(center.x, box.minY + 0.1, center.z);
+            case HEAD -> new Vec3d(center.x, box.minY + box.getLengthY() * .91, center.z);
+            case CHEST -> new Vec3d(center.x, box.minY + box.getLengthY() * .70, center.z);
+            case LEGS -> new Vec3d(center.x, box.minY + box.getLengthY() * .30, center.z);
+            case FEET -> new Vec3d(center.x, box.minY + box.getLengthY() * .06, center.z);
+            case CROSSHAIR -> nearestToSightline(box, client.player.getCameraPosVec(tickDelta),
+                    client.player.getRotationVector(client.player.getPitch(), client.player.getYaw()));
         };
-        if (targeting.randomize()) selected = randomizePoint(selected, box, targeting.mode());
-        Vec3d preferred = center.lerp(selected, (double) targeting.pointWeight() / 100.0);
+        boolean precise = switch (targeting.mode()) {
+            case HEAD, CHEST, LEGS, FEET, CROSSHAIR -> true;
+            default -> false;
+        };
+        if (!precise && targeting.randomize()) selected = randomizePoint(selected, box, targeting.mode());
+        Vec3d preferred = precise ? selected : center.lerp(selected, (double) targeting.pointWeight() / 100.0);
         if (visible(preferred, tickDelta)) {
             cachedTarget = null;
             cachedLocalPoint = null;
@@ -140,6 +149,26 @@ public final class RotationRequest {
         cachedTarget = null;
         cachedLocalPoint = null;
         return targeting.allowOccluded() ? Optional.of(preferred) : Optional.empty();
+    }
+
+    private static Vec3d nearestToSightline(Box box, Vec3d eye, Vec3d direction) {
+        double far = eye.distanceTo(box.getCenter()) + box.getLengthX() + box.getLengthY() + box.getLengthZ();
+        Optional<Vec3d> hit = box.raycast(eye, eye.add(direction.multiply(far)));
+        if (hit.isPresent()) return hit.get();
+        // Distance squared to a box is convex along a ray. Bisect its derivative.
+        double low = 0, high = far;
+        for (int step = 0; step < 26; step++) {
+            double mid = (low + high) * .5;
+            Vec3d ray = eye.add(direction.multiply(mid));
+            if (ray.subtract(clampPoint(box, ray)).dotProduct(direction) < 0) low = mid;
+            else high = mid;
+        }
+        return clampPoint(box, eye.add(direction.multiply((low + high) * .5)));
+    }
+
+    private static Vec3d clampPoint(Box box, Vec3d point) {
+        return new Vec3d(MathHelper.clamp(point.x, box.minX, box.maxX),
+                MathHelper.clamp(point.y, box.minY, box.maxY), MathHelper.clamp(point.z, box.minZ, box.maxZ));
     }
 
     private static Box interpolatedHitbox(LivingEntity entity, float tickDelta) {

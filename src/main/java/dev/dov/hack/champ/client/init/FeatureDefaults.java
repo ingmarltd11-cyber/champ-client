@@ -22,7 +22,7 @@ public final class FeatureDefaults {
         dev.dov.hack.champ.client.settings.HotbarSlotsSetting preparedHotbarWhitelist = new dev.dov.hack.champ.client.settings.HotbarSlotsSetting(CatalogText.literal("Hotbar Whitelist"));
         dev.dov.hack.champ.client.settings.FloatSetting preparedHorizontalSpeed = new dev.dov.hack.champ.client.settings.FloatSetting(CatalogText.literal("Horizontal Speed"), 5.0f, 0.0f, 10.0f, 0.1f);
         dev.dov.hack.champ.client.settings.ChoiceSetting preparedAimMath = new dev.dov.hack.champ.client.settings.ChoiceSetting(CatalogText.literal("Aim Math"), CatalogText.literal("Smooth"), new java.lang.CharSequence[] {CatalogText.literal("Smooth"), CatalogText.literal("Natural"), CatalogText.literal("Blatant")});
-        dev.dov.hack.champ.client.settings.ChoiceSetting preparedAimVector = new dev.dov.hack.champ.client.settings.ChoiceSetting(CatalogText.literal("Aim Vector"), CatalogText.literal("Straight"), new java.lang.CharSequence[] {CatalogText.literal("Straight"), CatalogText.literal("Closest")});
+        dev.dov.hack.champ.client.settings.ChoiceSetting preparedAimVector = new dev.dov.hack.champ.client.settings.ChoiceSetting(CatalogText.literal("Aim Vector"), CatalogText.literal("Straight"), new java.lang.CharSequence[] {CatalogText.literal("Straight"), CatalogText.literal("Closest"), "Head", "Chest", "Legs", "Feet", "Crosshair"});
         dev.dov.hack.champ.client.settings.FloatSetting preparedFov = new dev.dov.hack.champ.client.settings.FloatSetting(CatalogText.literal("FOV"), 90.0f, 0.0f, 360.0f, 1.0f, CatalogText.literal(" deg"));
         dev.dov.hack.champ.client.settings.FloatSetting preparedYawFOV = new dev.dov.hack.champ.client.settings.FloatSetting(CatalogText.literal("Yaw FOV"), 90.0f, 0.0f, 360.0f, 1.0f, CatalogText.literal(" deg"));
 
@@ -1005,7 +1005,7 @@ public final class FeatureDefaults {
     public static void initialize(dev.dov.hack.champ.client.modules.internals.SilentAim Module) {
 
         dev.dov.hack.champ.client.settings.BooleanSetting preparedRenderRotations = new dev.dov.hack.champ.client.settings.BooleanSetting(CatalogText.literal("Render Rotations"), true);
-        dev.dov.hack.champ.client.settings.ChoiceSetting preparedMode = new dev.dov.hack.champ.client.settings.ChoiceSetting(CatalogText.literal("Mode"), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapSilentMode(), new java.lang.CharSequence[] {dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapNoneMode(), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapSilentMode(), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapStrictMode()});
+        dev.dov.hack.champ.client.settings.ChoiceSetting preparedMode = new dev.dov.hack.champ.client.settings.ChoiceSetting(CatalogText.literal("Mode"), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapSilentMode(), new java.lang.CharSequence[] {dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapNoneMode(), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapSilentMode(), dev.dov.hack.champ.client.modules.internals.SilentAim.bootstrapStrictMode(), "Off"});
 
         dev.dov.hack.champ.client.modules.internals.SilentAim.assignBootstrapSettings(Module, preparedRenderRotations, preparedMode);
 

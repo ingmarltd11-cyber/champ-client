@@ -23,7 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
 public final class ClientBootstrap {
-    private static final int FEATURE_DEFINITION_COUNT = 95;
+    private static final int FEATURE_DEFINITION_COUNT = 98;
     
     public enum State { NEW, PREPARED, INITIALIZING, INITIALIZED, FAILED }
     public record SkippedFeature(String name, Throwable cause) {
@@ -68,7 +68,7 @@ public final class ClientBootstrap {
         }
         requirePrepared();
         if (definitions.size() != FEATURE_DEFINITION_COUNT) {
-            throw new IllegalArgumentException("Expected 95 source Module definitions");
+            throw new IllegalArgumentException("Expected 98 source Module definitions");
         }
         return initializeGraph(() -> definitions);
     }
@@ -94,7 +94,7 @@ public final class ClientBootstrap {
             ChampClient.ModuleConfig.loading = true;
             List<FeatureDefinition> definitions = definitionSource.get();
             if (definitions.size() != FEATURE_DEFINITION_COUNT) {
-                throw new IllegalArgumentException("Expected 95 source Module definitions");
+                throw new IllegalArgumentException("Expected 98 source Module definitions");
             }
             List<Module> allocated = new ArrayList<>();
             List<FeatureDefinition> allocatedDefinitions = new ArrayList<>();
