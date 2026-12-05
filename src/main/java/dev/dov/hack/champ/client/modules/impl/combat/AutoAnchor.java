@@ -76,6 +76,18 @@ public class AutoAnchor extends Module {
     private static final int PHASE_TIMEOUT_TICKS = 40;
     private final ChoiceSetting style = new ChoiceSetting("Style", "Champ", "Champ", "Classic");
     private final KeybindSetting classicKey = new KeybindSetting("Trigger Key", InputKey.NONE);
+    private final BooleanSetting doubleAnchor = new BooleanSetting("Double Anchor", false);
+    private final IntSetting doubleTiming = new IntSetting("Double Timing", 120, 40, 400, " ms");
+    private final IntSetting doubleSlot = new IntSetting("Detonate Slot", 1, 1, 9);
+    private final BooleanSetting rePlace = new BooleanSetting("Re-Place", true);
+    private final BooleanSetting switchBack = new BooleanSetting("Switch Back", true);
+    private enum DoubleStep { CHARGE, DETONATE, GAP, CONFIRM }
+    private DoubleStep doubleStep;
+    private BlockPos doublePos;
+    private net.minecraft.client.network.ClientPlayerEntity doublePlayer;
+    private net.minecraft.client.world.ClientWorld doubleWorld;
+    private int originalSlot, dueTick, expiresTick;
+    private boolean secondAnchor, triggerConsumed;
     private AnchorController classic;
     private static ChoiceSetting mode;
     private static KeybindSetting activateKey;
@@ -152,14 +164,18 @@ public class AutoAnchor extends Module {
         classicKey.setVisibilityPredicate(ignored -> isClassic());
         classicKey.description("Hold to run Classic. Unbound uses your Minecraft Use key.");
         settings.addAll(classic.getSettings());
+        settings.add(doubleAnchor);
+        doubleAnchor.tooltip("Double Anchor");
+        for (var option : List.of(doubleTiming, doubleSlot, rePlace, switchBack)) {
+            settings.add(option);
+            option.tooltip("Double Anchor");
+            option.setVisibilityPredicate(ignored -> doubleAnchor.getValue());
+        }
+        doubleAnchor.onChange(() -> {
+            if (isEnabled()) resetAutomation();
+        });
         style.onChange(() -> {
-            if (isEnabled()) {
-                clearClassic();
-                cancelSequence();
-                sequenceRequested = false;
-                holdSequenceCompleted = false;
-                activateWasPressed = false;
-            }
+            if (isEnabled()) resetAutomation();
         });
         if (renderSection == null) renderSection = "Appearance";
         renderPosition.tooltip(renderSection);
@@ -174,6 +190,108 @@ public class AutoAnchor extends Module {
         explodeDelay.tooltip(actionTimingSection);
     }
 
+
+    private void resetAutomation() {
+        finishDouble();
+        triggerConsumed = false;
+        clearClassic();
+        cancelSequence();
+        DeferredActionQueue.finish(this);
+        restorePending = false;
+        sequenceRequested = false;
+        holdSequenceCompleted = false;
+        activateWasPressed = false;
+    }
+
+    private boolean doublePressed() {
+        return isClassic() ? classicPressed() : !activateKey.isListeningForKey() && activateKey.getKey().isPressed();
+    }
+
+    private void finishDouble() {
+        if (doubleStep != null && switchBack.getValue() && client.player != null
+                && client.player == doublePlayer && client.world == doubleWorld) {
+            InventoryItems.selectHotbarSlot(originalSlot);
+        }
+        doubleStep = null;
+        doublePlayer = null;
+        doubleWorld = null;
+        doublePos = null;
+        secondAnchor = false;
+    }
+
+    private void tickDouble() {
+        if (isOutsideWorld() || client.interactionManager == null || client.currentScreen != null || !client.player.isAlive()
+                || (doubleStep != null && (doubleWorld != client.world || doublePlayer != client.player))) {
+            finishDouble();
+            triggerConsumed = false;
+            return;
+        }
+        boolean pressed = doublePressed();
+        if (!pressed) triggerConsumed = false;
+        BlockHitResult hit = crosshairBlock();
+        int tick = client.player.age;
+        if (doubleStep == null) {
+            if (!pressed || triggerConsumed || hit == null || !isAnchor(hit.getBlockPos()) || !canReach(hit.getBlockPos())) return;
+            triggerConsumed = true;
+            doublePlayer = client.player;
+            doubleWorld = client.world;
+            doublePos = hit.getBlockPos().toImmutable();
+            originalSlot = client.player.getInventory().getSelectedSlot();
+            classic.reset();
+            doubleStep = DoubleStep.CHARGE;
+            expiresTick = tick + PHASE_TIMEOUT_TICKS;
+            return;
+        }
+        if (tick > expiresTick) { finishDouble(); return; }
+        if (doubleStep == DoubleStep.GAP) {
+            if (tick < dueTick) return;
+            secondAnchor = true;
+            classic.reset();
+            if (isAnchor(doublePos)) {
+                doubleStep = DoubleStep.CHARGE;
+            } else {
+                if (!rePlace.getValue() || hit == null || !canReach(hit.getBlockPos())) { finishDouble(); return; }
+                int slot = InventoryItems.findStackInHotbar(stack -> stack.isOf(Items.RESPAWN_ANCHOR));
+                if (slot < 0) { finishDouble(); return; }
+                InventoryItems.selectHotbarSlot(slot);
+                BlockPos placed = BlockPlacement.placementPosition(hit);
+                if (!isPlaceable(placed) || !interact(hit).isAccepted()) { finishDouble(); return; }
+                doublePos = placed.toImmutable();
+                doubleStep = DoubleStep.CONFIRM;
+                return;
+            }
+        }
+        if (doubleStep == DoubleStep.CONFIRM) {
+            if (!isAnchor(doublePos)) return;
+            doubleStep = DoubleStep.CHARGE;
+        }
+        if (hit == null || !hit.getBlockPos().equals(doublePos) || !isAnchor(doublePos) || !canReach(doublePos)) {
+            finishDouble();
+            return;
+        }
+        if (doubleStep == DoubleStep.CHARGE) {
+            if (!classic.ensureSafety(doublePos)) return;
+            if (chargeCount(doublePos) == 0) {
+                int slot = findGlowstoneSlot();
+                if (slot < 0) { finishDouble(); return; }
+                InventoryItems.selectHotbarSlot(slot);
+                if (!interact(hit).isAccepted()) { finishDouble(); return; }
+            }
+            doubleStep = DoubleStep.DETONATE;
+            return;
+        }
+        if (chargeCount(doublePos) == 0) return;
+        int slot = doubleSlot.getValue() - 1;
+        if (client.player.getInventory().getStack(slot).isOf(Items.GLOWSTONE)) { finishDouble(); return; }
+        InventoryItems.selectHotbarSlot(slot);
+        if (!interact(hit).isAccepted() || secondAnchor) {
+            finishDouble();
+        } else {
+            doubleStep = DoubleStep.GAP;
+            dueTick = tick + Math.max(1, doubleTiming.getValue() / 50);
+            expiresTick = dueTick + PHASE_TIMEOUT_TICKS;
+        }
+    }
 
     private boolean isClassic() { return style.isSelected("Classic"); }
 
@@ -192,6 +310,7 @@ public class AutoAnchor extends Module {
     @Override
     public void onEnable() {
         super.onEnable();
+        triggerConsumed = false;
         classic.reset();
         sequenceRequested = false;
         activateWasPressed = false;
@@ -203,6 +322,7 @@ public class AutoAnchor extends Module {
 
     @Override
     public void onDisable() {
+        finishDouble();
         clearClassic();
         try {
             Class.forName(SpearReach.class.getName(), true, SpearReach.class.getClassLoader());
@@ -230,6 +350,12 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onItemUse(ItemUseEvent.Pre event) {
+        if (doubleAnchor.getValue()) {
+            if (event.getPlayer() == client.player && !interacting && !classic.isInteracting()
+                    && (doubleStep != null || (doublePressed() && event.getHit() instanceof BlockHitResult hit
+                    && isAnchor(hit.getBlockPos())))) event.cancel();
+            return;
+        }
         if (isClassic()) { if (classicPressed()) classic.onItemUse(event); return; }
         if (event.getPlayer() != client.player || event.getHand() != Hand.MAIN_HAND) return;
         if (MinecraftRenderState.getScreen() != null || activateKey.isListeningForKey()) return;
@@ -273,6 +399,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onItemUseComplete(ItemUseEvent.Post event) {
+        if (doubleAnchor.getValue()) return;
         if (isClassic()) { classic.onItemUseComplete(event); return; }
         if (client.player != null) lastUseCompletedTick = client.player.age;
     }
@@ -297,6 +424,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onTick(ClientTickEvent event) {
+        if (doubleAnchor.getValue()) { tickDouble(); return; }
         if (isClassic()) return;
         if (isOutsideWorld()) return;
         if (MinecraftRenderState.getScreen() == null && !activateKey.isListeningForKey()) return;
@@ -308,6 +436,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onInputPre(HandleInputEvent.Pre event) {
+        if (doubleAnchor.getValue()) return;
         if (isClassic()) classic.onInputPre(classicPressed(), classicKey.getKey() != InputKey.NONE
                 && !classicKey.getKey().equals(KeybindingCache.getKey(client.options.useKey)));
     }
@@ -321,6 +450,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onInputPost(HandleInputEvent.Post event) {
+        if (doubleAnchor.getValue()) { classic.onInputPost(); return; }
         if (isClassic()) { classic.onInputPost(); return; }
         if (useCooldownTicks > 0) useCooldownTicks--;
         if (!DeferredActionQueue.contains(this)) restorePending = false;
@@ -434,6 +564,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onMouseMovement(MouseMovementEvent.Post event) {
+        if (doubleAnchor.getValue()) return;
         if (isClassic()) return;
         if (!autoAim.getValue() || isOutsideWorld() || MinecraftRenderState.getScreen() != null
                 || !wantsSequence() || activationUsesUseKey() && !hasSequence()) {

@@ -279,15 +279,7 @@ public class AnchorController implements MinecraftAccess {
             return;
         }
         suppressUseKey();
-        if (safeAnchor.getValue() && (!hit.getBlockPos().equals(safetyAnchor) || !safetyBlockPlaced)) {
-            if (!hit.getBlockPos().equals(safetyAnchor)) {
-                safetyAnchor = hit.getBlockPos().toImmutable();
-                safetyTicks = 0;
-                safetyBlockPlaced = false;
-            }
-            if (safetyTicks++ >= sampleDelay(safeBlockDelay)) secureAnchor();
-            return;
-        }
+        if (!ensureSafety(hit.getBlockPos())) return;
         if (needsMoreCharges(hit.getBlockPos())) {
             chargeAnchor(hit);
         } else {
@@ -367,6 +359,18 @@ public class AnchorController implements MinecraftAccess {
         suppressUseKey();
         PlacementWorldQueries.interactMainHand(hit, true);
         interacting = false;
+    }
+
+    public boolean ensureSafety(BlockPos position) {
+        if (!safeAnchor.getValue()) return true;
+        if (!position.equals(safetyAnchor)) {
+            safetyAnchor = position.toImmutable();
+            safetyTicks = 0;
+            safetyBlockPlaced = false;
+        }
+        if (safetyBlockPlaced) return true;
+        if (safetyTicks++ >= sampleDelay(safeBlockDelay)) secureAnchor();
+        return false;
     }
 
     private void secureAnchor() {
