@@ -173,6 +173,10 @@ public class BlockPlacement {
     }
 
     public static PlacementTarget find(BlockPos position, boolean requireVisible, boolean allowPartialSupport, boolean ignoreEntities) {
+        return find(position, requireVisible, allowPartialSupport, ignoreEntities, null);
+    }
+
+    static PlacementTarget find(BlockPos position, boolean requireVisible, boolean allowPartialSupport, boolean ignoreEntities, BlockPos excludedSupport) {
         if (position == null || CLIENT.world == null || CLIENT.player == null) {
             return null;
         }
@@ -189,7 +193,7 @@ public class BlockPlacement {
         for (Direction neighborDirection : Direction.values()) {
             BlockPos neighbor = position.offset(neighborDirection);
             Direction face = neighborDirection.getOpposite();
-            if (!supportsFace(neighbor, face, allowPartialSupport)) {
+            if (neighbor.equals(excludedSupport) || !supportsFace(neighbor, face, allowPartialSupport)) {
                 continue;
             }
             PlacementTarget candidate = findAgainstNeighbor(eye, position, neighbor, neighborDirection, face, requireVisible, ignoreEntities);

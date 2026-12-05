@@ -9,6 +9,10 @@ import dev.dov.hack.champ.client.event.input.SelectedSlotEvent;
 import dev.dov.hack.champ.client.event.interaction.ItemUseEvent;
 import dev.dov.hack.champ.client.event.lifecycle.ClientTickEvent;
 import dev.dov.hack.champ.client.event.network.PacketSendEvent;
+import dev.dov.hack.champ.client.event.network.PacketReceiveEvent;
+import dev.dov.hack.champ.client.utils.placement.AnchorController;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 import dev.dov.hack.champ.client.event.render.WorldRenderEvent;
 import dev.dov.hack.champ.client.modules.ModuleCategory;
 import dev.dov.hack.champ.client.modules.Module;
@@ -70,6 +74,9 @@ public class AutoAnchor extends Module {
     private static final float ORIGINAL_RANGE_CONSTANT = 1.7f;
     private static final int EXPLODED_ANCHOR_TIMEOUT_TICKS = 20;
     private static final int PHASE_TIMEOUT_TICKS = 40;
+    private final ChoiceSetting style = new ChoiceSetting("Style", "Champ", "Champ", "Classic");
+    private final KeybindSetting classicKey = new KeybindSetting("Trigger Key", InputKey.NONE);
+    private AnchorController classic;
     private static ChoiceSetting mode;
     private static KeybindSetting activateKey;
     private static BooleanSetting glowstoneStart;
@@ -136,6 +143,24 @@ public class AutoAnchor extends Module {
         safetyTimeout.setVisibilityPredicate(new Predicate<>() { public boolean test(Object ignored) { return safeAnchor.getValue(); } });
         minDamage.setVisibilityPredicate(new Predicate<>() { public boolean test(Object ignored) { return safeAnchor.getValue(); } });
         safeBlockDelay.setVisibilityPredicate(new Predicate<>() { public boolean test(Object ignored) { return safeAnchor.getValue(); } });
+        classic = new AnchorController(ignored -> isClassic(), safeAnchor, safeBlockDelay);
+        for (var setting : settings) {
+            if (setting == style || setting == classicKey || setting == safeAnchor || setting == safeBlockDelay) continue;
+            Predicate<Object> previous = setting.getVisibilityPredicate();
+            setting.setVisibilityPredicate(context -> !isClassic() && (previous == null || previous.test(context)));
+        }
+        classicKey.setVisibilityPredicate(ignored -> isClassic());
+        classicKey.description("Hold to run Classic. Unbound uses your Minecraft Use key.");
+        settings.addAll(classic.getSettings());
+        style.onChange(() -> {
+            if (isEnabled()) {
+                clearClassic();
+                cancelSequence();
+                sequenceRequested = false;
+                holdSequenceCompleted = false;
+                activateWasPressed = false;
+            }
+        });
         if (renderSection == null) renderSection = "Appearance";
         renderPosition.tooltip(renderSection);
         if (colorSection == null) colorSection = "Appearance";
@@ -150,9 +175,24 @@ public class AutoAnchor extends Module {
     }
 
 
+    private boolean isClassic() { return style.isSelected("Classic"); }
+
+    private boolean classicPressed() {
+        if (isOutsideWorld() || client.currentScreen != null || classicKey.isListeningForKey()) return false;
+        return classicKey.getKey() == InputKey.NONE ? useKeyPressed() : classicKey.getKey().isPressed();
+    }
+
+    private void clearClassic() {
+        classic.onInputPost();
+        classic.reset();
+    }
+
+    @Override public CharSequence getSuffix() { return isClassic() ? "Classic" : "Champ"; }
+
     @Override
     public void onEnable() {
         super.onEnable();
+        classic.reset();
         sequenceRequested = false;
         activateWasPressed = false;
         restorePending = false;
@@ -163,6 +203,7 @@ public class AutoAnchor extends Module {
 
     @Override
     public void onDisable() {
+        clearClassic();
         try {
             Class.forName(SpearReach.class.getName(), true, SpearReach.class.getClassLoader());
         } catch (ClassNotFoundException failure) {
@@ -189,6 +230,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onItemUse(ItemUseEvent.Pre event) {
+        if (isClassic()) { if (classicPressed()) classic.onItemUse(event); return; }
         if (event.getPlayer() != client.player || event.getHand() != Hand.MAIN_HAND) return;
         if (MinecraftRenderState.getScreen() != null || activateKey.isListeningForKey()) return;
         if (lastUseAttemptTick == client.player.age) {
@@ -231,6 +273,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onItemUseComplete(ItemUseEvent.Post event) {
+        if (isClassic()) { classic.onItemUseComplete(event); return; }
         if (client.player != null) lastUseCompletedTick = client.player.age;
     }
 
@@ -239,6 +282,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onWorldRender(WorldRenderEvent event) {
+        if (isClassic()) return;
         if (isOutsideWorld() || !renderPosition.getValue()) return;
         boolean fill = fillColor.getAlpha() > 0;
         boolean outline = outlineColor.getAlpha() > 0;
@@ -253,6 +297,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onTick(ClientTickEvent event) {
+        if (isClassic()) return;
         if (isOutsideWorld()) return;
         if (MinecraftRenderState.getScreen() == null && !activateKey.isListeningForKey()) return;
         sequenceRequested = false;
@@ -262,7 +307,21 @@ public class AutoAnchor extends Module {
 
 
     @Subscribe
+    private void onInputPre(HandleInputEvent.Pre event) {
+        if (isClassic()) classic.onInputPre(classicPressed(), classicKey.getKey() != InputKey.NONE
+                && !classicKey.getKey().equals(KeybindingCache.getKey(client.options.useKey)));
+    }
+
+    @Subscribe
+    private void onPacketReceive(PacketReceiveEvent event) {
+        if (!isClassic()) return;
+        if (event.getPacket() instanceof BlockUpdateS2CPacket update) classic.onBlockUpdate(update);
+        if (event.getPacket() instanceof ExplosionS2CPacket explosion) classic.onExplosion(explosion.center());
+    }
+
+    @Subscribe
     private void onInputPost(HandleInputEvent.Post event) {
+        if (isClassic()) { classic.onInputPost(); return; }
         if (useCooldownTicks > 0) useCooldownTicks--;
         if (!DeferredActionQueue.contains(this)) restorePending = false;
         if (recentlyExplodedAnchor != null) isRecentlyExploded(recentlyExplodedAnchor);
@@ -375,6 +434,7 @@ public class AutoAnchor extends Module {
 
     @Subscribe
     private void onMouseMovement(MouseMovementEvent.Post event) {
+        if (isClassic()) return;
         if (!autoAim.getValue() || isOutsideWorld() || MinecraftRenderState.getScreen() != null
                 || !wantsSequence() || activationUsesUseKey() && !hasSequence()) {
             releaseAim();
@@ -765,7 +825,7 @@ public class AutoAnchor extends Module {
             suppressPacketFlush = false;
             return;
         }
-        if (interacting) suppressPacketFlush = true;
+        if (interacting || (isClassic() && classic.isInteracting())) suppressPacketFlush = true;
         if (suppressPacketFlush) event.setFlush(false);
     }
 
@@ -924,6 +984,8 @@ public class AutoAnchor extends Module {
     }
 
     public static void appendBootstrapSettings(AutoAnchor Module) {
+        CatalogSettings.append(Module, Module.style);
+        CatalogSettings.append(Module, Module.classicKey);
         CatalogSettings.append(Module, mode);
         CatalogSettings.append(Module, activateKey);
         CatalogSettings.append(Module, glowstoneStart);
