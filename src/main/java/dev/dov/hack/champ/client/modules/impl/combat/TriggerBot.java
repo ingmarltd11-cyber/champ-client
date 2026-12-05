@@ -148,7 +148,13 @@ public class TriggerBot extends Module {
         if (lastAttackTick == (long) client.player.age) return;
         if (!allowsCriticalTiming(squaredDistance)) return;
         if (noSweepOrPickHits.getValue() && (EntityRaycasts.wouldSweepAttack() || EntityRaycasts.wouldPickHit())) return;
-        event.addClick();
+        BreachSwap breach = BreachSwap.active();
+        if (breach == null || !breach.usesTriggerBot()) {
+            event.addClick();
+        } else if (!event.hasClicks() && breach.prepareHit(target)) {
+            event.addClick();
+        }
+
         attackTimer.reset();
         attackDelayMillis = (long) attackDelay.sampleGaussian();
         sampleAttackCooldown();

@@ -118,6 +118,7 @@ public class AutoMace extends Module {
     private int startSlot, shownSlot, maceSlot, axeSlot;
     private long readyAt;
     private boolean hidden, restore;
+    private int breachReturnTicks;
 
     private CooldownTimer attackTimer;
     private long attackDelayMillis;
@@ -336,12 +337,11 @@ public class AutoMace extends Module {
         }
         if (strike == null) {
             if (!attackTimer.hasElapsedMillis((double) attackDelayMillis)) return;
-            maceSlot = selectMace();
+            maceSlot = selectMace(true);
             if (maceSlot < 0) return;
             strikeTarget = target;
             startSlot = shownSlot = selected;
             hidden = (silentSwap.getValue() && !SilentAim.forceVisible());
-            restore = swapBack.getValue();
             axeSlot = InventoryItems.findStackInHotbar(InventoryItems::isAxe);
             boolean stun = axeSlot >= 0 && stunSlam.getValue() && blocking(target)
                     && (stunMode.isSelected("Hold Key") ? stunKey.getKey().isPressed()
@@ -372,7 +372,8 @@ public class AutoMace extends Module {
         } else {
             resetAttackTimer();
             strike = Strike.RETURN;
-            readyAt = now + backDelay.getValue() + 50L * Math.round(returnDelay.sampleGaussian());
+            readyAt = now + (breachReturnTicks >= 0 ? 50L * breachReturnTicks
+                    : backDelay.getValue() + 50L * Math.round(returnDelay.sampleGaussian()));
             if (restore && silentSwap.getValue() && SilentAim.forceVisible()) readyAt = Math.max(readyAt, now + 50L);
             if (!restore || now >= readyAt) finishStrike(restore);
         }
@@ -387,7 +388,7 @@ public class AutoMace extends Module {
         if (strike == null) return;
         if (client.player == trackedPlayer && client.player != null && client.interactionManager != null) {
             if (client.player.getInventory().getSelectedSlot() == shownSlot) {
-                InventoryItems.selectHotbarSlot(returnSlot ? (strike == Strike.RETURN ? configuredReturnSlot() : startSlot) : maceSlot);
+                InventoryItems.selectHotbarSlot(returnSlot ? (strike == Strike.RETURN && breachReturnTicks < 0 ? configuredReturnSlot() : startSlot) : maceSlot);
             }
             ((ClientPlayerInteractionManagerAccessor) client.interactionManager).invokeSyncSelectedSlot();
         }
@@ -723,7 +724,22 @@ public class AutoMace extends Module {
         return !target.isAlive() || target.isRemoved() ? null : target;
     }
 
-    private int selectMace() {
+    private int selectMace(boolean commit) {
+        if (commit) {
+            breachReturnTicks = -1;
+            restore = swapBack.getValue();
+        }
+        BreachSwap breach = BreachSwap.active();
+        if (breach != null && breach.usesAutoMace()) {
+            int best = breach.eligibleMace();
+            if (best >= 0 && (!commit || breach.passesRoll())) {
+                if (commit) {
+                    breachReturnTicks = breach.swapBackTicks();
+                    restore = breach.shouldSwapBack();
+                }
+                return best;
+            }
+        }
         if (!workWithMaceSwap.getValue()) {
             return InventoryItems.mainHandStack().isOf(Items.MACE) ? client.player.getInventory().getSelectedSlot() : -1;
         }
@@ -731,7 +747,7 @@ public class AutoMace extends Module {
         return priority.findSlot();
     }
 
-    private boolean canUseMace() { return selectMace() >= 0; }
+    private boolean canUseMace() { return selectMace(false) >= 0; }
 
     @Subscribe
     private void onSpearUse(ItemUsageTickEvent event) {
@@ -742,12 +758,11 @@ public class AutoMace extends Module {
         if (target == null || !attackTimer.hasElapsedMillis((double) attackDelayMillis)) return;
         for (var hit : event.getAttackEvaluations()) {
             if (hit.target() != target || !hit.isAvailable() || !hit.damage() || hit.damageAmount() < minimumDamage.getValue()) continue;
-            maceSlot = selectMace();
+            maceSlot = selectMace(true);
             if (maceSlot < 0) return;
             EntityInteractions.stopUsingItem();
             startSlot = shownSlot = client.player.getInventory().getSelectedSlot();
             hidden = (silentSwap.getValue() && !SilentAim.forceVisible());
-            restore = swapBack.getValue();
             strikeTarget = target;
             spearStrike = true;
             strike = Strike.MACE;
