@@ -400,6 +400,11 @@ public final class DashboardController {
     private final AnimationRegistry animations;
     private DashboardPage page;
     private Module selectedFeature;
+    private boolean doubleAnchorTab;
+
+    private boolean hasAnchorTabs() {
+        return page == DashboardPage.Module && selectedFeature instanceof dev.dov.hack.champ.client.modules.impl.combat.AutoAnchor;
+    }
     private ModuleCategory expandedCategory;
     private Module selectedOverlay;
     private int keyboardNavigationIndex;
@@ -902,6 +907,10 @@ public final class DashboardController {
         painter(renderer).text(FontAsset.INTER, title, 885.0f, 48.0f, 14.0f, -1);
         painter(renderer).text(FontAsset.INTER, moduleHeaderDescription(), 903.0f + titleWidth, 48.5f, 13.0f, -2130706433);
         if (selectedFeature == null) return;
+        if (hasAnchorTabs()) {
+            renderSegmentedControl(renderer, "auto_anchor_tabs", 1650, 37, 220, 37, !doubleAnchorTab,
+                    "General", "Double Anchor", 84, true, true);
+        }
         if (selectedFeature.isKeybindable()) renderFeatureBinding(renderer);
         renderSettingsRows(renderer);
     }
@@ -1474,6 +1483,7 @@ public final class DashboardController {
         for (Setting setting : settingsFeature().settings) {
             if (!setting.isVisible()) continue;
             CharSequence group = setting.getTooltip();
+            if (hasAnchorTabs() && doubleAnchorTab != "Double Anchor".contentEquals(group)) continue;
             CharSequence title = group.isEmpty() ? DEFAULT_SETTING_SECTION : group;
             SettingSection destination = null;
             for (SettingSection section : result) {
@@ -2681,6 +2691,7 @@ public final class DashboardController {
     }
 
     private void selectFeature(Module Module) {
+        if (selectedFeature != Module) doubleAnchorTab = false;
         selectedFeature = Module;
         openColorPicker = null;
         openRegistryPicker = null;
@@ -3799,6 +3810,18 @@ public final class DashboardController {
                 && !header.contains(mouseX, mouseY)) textFocus = TextInputFocus.NONE;
         if (ui.interact(MODULE_SEARCH_ID, header).clicked()) textFocus = TextInputFocus.MODULE_SEARCH;
         if (selectedFeature != null) {
+            if (hasAnchorTabs()) {
+                boolean general = ui.interact("anchor_general_tab", new UiRect(1650, 37, 90, 37)).clicked();
+                boolean combo = ui.interact("anchor_double_tab", new UiRect(1740, 37, 130, 37)).clicked();
+                if (general || combo) {
+                    doubleAnchorTab = combo;
+                    openChoice = null;
+                    openColorPicker = null;
+                    openRegistryPicker = null;
+                    layoutSettings();
+                    return;
+                }
+            }
             handleFeatureBindingInput(selectedFeature);
             processSettingsInput();
         }

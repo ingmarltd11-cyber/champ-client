@@ -77,6 +77,8 @@ public class AutoAnchor extends Module {
     private final ChoiceSetting style = new ChoiceSetting("Style", "Champ", "Champ", "Classic");
     private final KeybindSetting classicKey = new KeybindSetting("Trigger Key", InputKey.NONE);
     private final BooleanSetting doubleAnchor = new BooleanSetting("Double Anchor", false);
+    private final KeybindSetting doubleKey = new KeybindSetting("Double Anchor Key", InputKey.H);
+    private final IntSetting doubleChance = new IntSetting("Second Anchor Chance", 100, 0, 100, "%");
     private final IntSetting doubleTiming = new IntSetting("Double Timing", 120, 40, 400, " ms");
     private final IntSetting doubleSlot = new IntSetting("Detonate Slot", 1, 1, 9);
     private final BooleanSetting rePlace = new BooleanSetting("Re-Place", true);
@@ -166,11 +168,12 @@ public class AutoAnchor extends Module {
         settings.addAll(classic.getSettings());
         settings.add(doubleAnchor);
         doubleAnchor.tooltip("Double Anchor");
-        for (var option : List.of(doubleTiming, doubleSlot, rePlace, switchBack)) {
+        for (var option : List.of(doubleTiming, doubleSlot, rePlace, switchBack, doubleKey, doubleChance)) {
             settings.add(option);
             option.tooltip("Double Anchor");
-            option.setVisibilityPredicate(ignored -> doubleAnchor.getValue());
         }
+        doubleKey.description("Press while aiming at a respawn anchor to start the combo.");
+        doubleChance.description("Chance to attempt the second cycle after the first detonation succeeds.");
         doubleAnchor.onChange(() -> {
             if (isEnabled()) resetAutomation();
         });
@@ -204,7 +207,7 @@ public class AutoAnchor extends Module {
     }
 
     private boolean doublePressed() {
-        return isClassic() ? classicPressed() : !activateKey.isListeningForKey() && activateKey.getKey().isPressed();
+        return !doubleKey.isListeningForKey() && doubleKey.getKey().isPressed();
     }
 
     private void finishDouble() {
@@ -220,7 +223,7 @@ public class AutoAnchor extends Module {
     }
 
     private void tickDouble() {
-        if (isOutsideWorld() || client.interactionManager == null || client.currentScreen != null || !client.player.isAlive()
+        if (isOutsideWorld() || client.interactionManager == null || client.currentScreen != null || doubleKey.isListeningForKey() || !client.player.isAlive()
                 || (doubleStep != null && (doubleWorld != client.world || doublePlayer != client.player))) {
             finishDouble();
             triggerConsumed = false;
@@ -284,7 +287,8 @@ public class AutoAnchor extends Module {
         int slot = doubleSlot.getValue() - 1;
         if (client.player.getInventory().getStack(slot).isOf(Items.GLOWSTONE)) { finishDouble(); return; }
         InventoryItems.selectHotbarSlot(slot);
-        if (!interact(hit).isAccepted() || secondAnchor) {
+        if (!interact(hit).isAccepted() || secondAnchor
+                || java.util.concurrent.ThreadLocalRandom.current().nextInt(100) >= doubleChance.getValue()) {
             finishDouble();
         } else {
             doubleStep = DoubleStep.GAP;
