@@ -172,6 +172,8 @@ public class AutoAnchor extends Module {
             settings.add(option);
             option.tooltip("Double Anchor");
         }
+        for (var option : List.of(style, mode, activateKey, classicKey, repeat)) option.tooltip("General");
+        for (var option : List.of(safeAnchor, safetyTimeout, minDamage, safeBlockDelay)) option.tooltip("Safe Anchor");
         doubleKey.description("Press while aiming at a respawn anchor to start the combo.");
         doubleChance.description("Chance to attempt the second cycle after the first detonation succeeds.");
         doubleAnchor.onChange(() -> {

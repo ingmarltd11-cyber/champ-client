@@ -400,7 +400,22 @@ public final class DashboardController {
     private final AnimationRegistry animations;
     private DashboardPage page;
     private Module selectedFeature;
-    private boolean doubleAnchorTab;
+    private enum AnchorTab {
+        GENERAL("General"), MAIN("Main"), SAFE("Safe Anchor"), DOUBLE("Double Anchor");
+        final String label;
+        AnchorTab(String label) { this.label = label; }
+        UiRect bounds() { return new UiRect(1434 + 108 * ordinal(), 37, 108, 37); }
+
+        static AnchorTab forGroup(String group) {
+            return switch (group) {
+                case "General", "Appearance" -> GENERAL;
+                case "Safe Anchor" -> SAFE;
+                case "Double Anchor" -> DOUBLE;
+                default -> MAIN;
+            };
+        }
+    }
+    private AnchorTab anchorTab = AnchorTab.GENERAL;
 
     private boolean hasAnchorTabs() {
         return page == DashboardPage.Module && selectedFeature instanceof dev.dov.hack.champ.client.modules.impl.combat.AutoAnchor;
@@ -908,8 +923,14 @@ public final class DashboardController {
         painter(renderer).text(FontAsset.INTER, moduleHeaderDescription(), 903.0f + titleWidth, 48.5f, 13.0f, -2130706433);
         if (selectedFeature == null) return;
         if (hasAnchorTabs()) {
-            renderSegmentedControl(renderer, "auto_anchor_tabs", 1650, 37, 220, 37, !doubleAnchorTab,
-                    "General", "Double Anchor", 84, true, true);
+            for (AnchorTab tab : AnchorTab.values()) {
+                UiRect rect = tab.bounds();
+                boolean selected = tab == anchorTab;
+                painter(renderer).roundedRect(rect.x()+2, rect.y(), rect.width()-4, rect.height(), 6,
+                        selected ? -1250068 : -14408668);
+                new DashboardWidgetRenderer(painter(renderer)).centeredText(FontAsset.INTER, tab.label,
+                        rect.x()+rect.width()/2, rect.y()+11, 13, selected ? -15987700 : -1);
+            }
         }
         if (selectedFeature.isKeybindable()) renderFeatureBinding(renderer);
         renderSettingsRows(renderer);
@@ -1483,7 +1504,7 @@ public final class DashboardController {
         for (Setting setting : settingsFeature().settings) {
             if (!setting.isVisible()) continue;
             CharSequence group = setting.getTooltip();
-            if (hasAnchorTabs() && doubleAnchorTab != "Double Anchor".contentEquals(group)) continue;
+            if (hasAnchorTabs() && anchorTab != AnchorTab.forGroup(group.toString())) continue;
             CharSequence title = group.isEmpty() ? DEFAULT_SETTING_SECTION : group;
             SettingSection destination = null;
             for (SettingSection section : result) {
@@ -2691,7 +2712,7 @@ public final class DashboardController {
     }
 
     private void selectFeature(Module Module) {
-        if (selectedFeature != Module) doubleAnchorTab = false;
+        if (selectedFeature != Module) anchorTab = AnchorTab.GENERAL;
         selectedFeature = Module;
         openColorPicker = null;
         openRegistryPicker = null;
@@ -3811,15 +3832,15 @@ public final class DashboardController {
         if (ui.interact(MODULE_SEARCH_ID, header).clicked()) textFocus = TextInputFocus.MODULE_SEARCH;
         if (selectedFeature != null) {
             if (hasAnchorTabs()) {
-                boolean general = ui.interact("anchor_general_tab", new UiRect(1650, 37, 90, 37)).clicked();
-                boolean combo = ui.interact("anchor_double_tab", new UiRect(1740, 37, 130, 37)).clicked();
-                if (general || combo) {
-                    doubleAnchorTab = combo;
-                    openChoice = null;
-                    openColorPicker = null;
-                    openRegistryPicker = null;
-                    layoutSettings();
-                    return;
+                for (AnchorTab tab : AnchorTab.values()) {
+                    if (ui.interact("anchor_tab_" + tab.name(), tab.bounds()).clicked()) {
+                        anchorTab = tab;
+                        openChoice = null;
+                        openColorPicker = null;
+                        openRegistryPicker = null;
+                        layoutSettings();
+                        return;
+                    }
                 }
             }
             handleFeatureBindingInput(selectedFeature);
