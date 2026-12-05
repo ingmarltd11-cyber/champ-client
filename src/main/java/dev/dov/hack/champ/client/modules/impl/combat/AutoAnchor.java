@@ -36,7 +36,6 @@ import dev.dov.hack.champ.client.utils.placement.PlacementTarget;
 import dev.dov.hack.champ.client.utils.targeting.BlockFaceSamples;
 import dev.dov.hack.champ.client.utils.targeting.BlockRaycasts;
 import dev.dov.hack.champ.client.utils.targeting.ExplosionDamage;
-import dev.dov.hack.champ.client.utils.targeting.TargetSelection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -47,7 +46,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.RespawnAnchorBlock;
 import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Items;
@@ -78,7 +76,6 @@ public class AutoAnchor extends Module {
     private static BooleanSetting repeat;
     private static BooleanSetting autoAim;
     private static BooleanSetting silentAim;
-    private static final BooleanSetting placeNearEnemy = new BooleanSetting("Place Near Enemy", true);
     private static FloatSetting rotationSpeed;
     private static BooleanSetting renderPosition;
     private static ColorSetting fillColor;
@@ -115,7 +112,7 @@ public class AutoAnchor extends Module {
     private static String renderSection, colorSection, chargesSection, actionTimingSection;
 
     private enum Phase { PLACE_SAFETY, CHARGE, EXPLODE }
-    public AutoAnchor() { super(new ModuleInfo(CatalogText.literal("Auto Anchor"), CatalogText.literal("Automates anchor placement, charging, and detonation near your target"), ModuleCategory.COMBAT));
+    public AutoAnchor() { super(new ModuleInfo(CatalogText.literal("Auto Anchor"), CatalogText.literal("Places an anchor at your crosshair, charges it, and detonates it"), ModuleCategory.COMBAT));
     }
 
 
@@ -125,8 +122,7 @@ public class AutoAnchor extends Module {
         lastUseCompletedTick = -1;
         activateKey.description(CatalogText.literal("If this matches your Use Key, start the sequence while holding a respawn anchor so vanilla use packets are not duplicated"));
         glowstoneStart.description(CatalogText.literal("Hold the activate key and right-click glowstone on a placed anchor to charge and detonate it"));
-        placeNearEnemy.description("Use enemy placement with Auto Aim. Turn off to place on the block face under your crosshair.");
-        autoAim.description(CatalogText.literal("Rotate for anchor placement, safety blocks, and charge or explode. Same-use-key placement stays manual"));
+        autoAim.description(CatalogText.literal("Rotate to place safety blocks and to charge or detonate the anchor"));
         canPlaceLegit.description(CatalogText.literal("Require the crosshair raycast to hit the correct block face for placements and anchor interactions"));
         safeAnchor.description(CatalogText.literal("Place a block between you and the anchor before charging, preferring the spot that reduces self-damage most"));
         safetyTimeout.description(CatalogText.literal("After this long, skip safety if placement still is not possible and you can interact with the anchor. 0 disables the timeout"));
@@ -247,7 +243,7 @@ public class AutoAnchor extends Module {
         boolean fill = fillColor.getAlpha() > 0;
         boolean outline = outlineColor.getAlpha() > 0;
         if (!fill && !outline) return;
-        PlacementTarget target = placeNearEnemy.getValue() ? findAnchorPlacement(event.getTickProgress()) : crosshairPlacement();
+        PlacementTarget target = crosshairPlacement();
         if (target == null) return;
         BlockPos position = target.position();
         var geometry = event.getRenderContext().getDepthTestedGeometry();
@@ -339,26 +335,11 @@ public class AutoAnchor extends Module {
     }
 
     private void placeFreshAnchor(boolean hold, boolean sameUseKey) {
-        boolean useAim = placeNearEnemy.getValue() && autoAim.getValue() && !sameUseKey;
-        PlacementTarget placement = null;
-        BlockHitResult fallback = null;
-        boolean aimed = false;
-        if (useAim) {
-            placement = findAnchorPlacement(tickDelta());
-            if (placement != null) aimed = true;
-            else fallback = crosshairBlock();
-            if (fallback == null && !aimed) {
-                if (!hold) sequenceRequested = false;
-                cancelSequence();
-                return;
-            }
-        } else {
-            fallback = crosshairBlock();
-            if (fallback == null) {
-                if (!hold) sequenceRequested = false;
-                cancelSequence();
-                return;
-            }
+        BlockHitResult hit = crosshairBlock();
+        if (hit == null) {
+            if (!hold) sequenceRequested = false;
+            cancelSequence();
+            return;
         }
         if (findGlowstoneSlot() == -1) {
             if (!hold) sequenceRequested = false;
@@ -375,23 +356,14 @@ public class AutoAnchor extends Module {
         restorePending = false;
         if (!sameUseKey && !DeferredActionQueue.ensureSelected(this, slot, -1, false)) return;
         if (useCooldownTicks > 0 || !client.player.getMainHandStack().isOf(Items.RESPAWN_ANCHOR)) return;
-        BlockHitResult hit;
-        BlockPos position;
-        if (aimed) {
-            if (placement == null || !canUsePlacement(placement)) return;
-            hit = placement.hitResult();
-            position = placement.position();
-        } else {
-            hit = fallback;
-            position = BlockPlacement.placementPosition(hit);
-            if (!isPlaceable(position)) {
-                if (!hold) sequenceRequested = false;
-                cancelSequence();
-                return;
-            }
-            if (!BlockRaycasts.intersectsBlock(effectiveYaw(), effectivePitch(), hit.getBlockPos())) return;
-            if (!rotations().isRotationReady() || !sentRayHits(hit.getBlockPos())) return;
+        BlockPos position = BlockPlacement.placementPosition(hit);
+        if (!isPlaceable(position)) {
+            if (!hold) sequenceRequested = false;
+            cancelSequence();
+            return;
         }
+        if (!BlockRaycasts.intersectsBlock(effectiveYaw(), effectivePitch(), hit.getBlockPos())) return;
+        if (!rotations().isRotationReady() || !sentRayHits(hit.getBlockPos())) return;
         if (isRecentlyExploded(hit.getBlockPos()) || usedItemThisTick()) return;
         ActionResult result = interact(hit);
         useCooldownTicks = USE_COOLDOWN_TICKS;
@@ -709,13 +681,7 @@ public class AutoAnchor extends Module {
             }
             return anchorAimPoint(anchorPosition);
         }
-        if (!placeNearEnemy.getValue()) return null;
-        BlockHitResult hit = crosshairBlock();
-        if (hit != null && isAnchor(hit.getBlockPos())) return hit.getPos();
-        PlacementTarget placement = findAnchorPlacement(tickDelta());
-        if (placement != null) return placement.hitResult().getPos();
-        hit = crosshairBlock();
-        return hit != null ? hit.getPos() : null;
+        return null;
     }
 
     private Vec3d anchorAimPoint(BlockPos position) {
@@ -766,42 +732,6 @@ public class AutoAnchor extends Module {
         if (hit == null || isRecentlyExploded(hit.getBlockPos())) return null;
         BlockPos position = BlockPlacement.placementPosition(hit);
         return isPlaceable(position) ? new PlacementTarget(position, hit) : null;
-    }
-
-    private PlacementTarget findAnchorPlacement(float partialTick) {
-        Vec3d eye = client.player.getCameraPosVec(partialTick);
-        LivingEntity target = TargetSelection.findNearestTarget(eye, partialTick);
-        if (target == null) return null;
-        Vec3d currentEye = client.player.getCameraPosVec(1.0f);
-        double reach = client.player.getBlockInteractionRange();
-        double reachSquared = reach * reach;
-        Vec3d targetPosition = target.getLerpedPos(partialTick);
-        Vec3d displacement = targetPosition.subtract(target.getEntityPos());
-        Box targetBox = target.getBoundingBox().offset(displacement);
-        Vec3d feet = new Vec3d(targetPosition.x, targetBox.minY, targetPosition.z);
-        int x = MathHelper.floor(feet.x), y = MathHelper.floor(feet.y), z = MathHelper.floor(feet.z);
-        PlacementTarget best = null;
-        double bestScore = Double.MAX_VALUE;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int dy = -1; dy <= 2; dy++) {
-                    BlockPos position = new BlockPos(x + dx, y + dy, z + dz);
-                    if (!BlockPlacement.isReplaceable(position) || !BlockPlacement.hasSupport(position)) continue;
-                    PlacementTarget placement = BlockPlacement.find(position, canPlaceLegit.getValue());
-                    if (placement == null || isRecentlyExploded(placement.hitResult().getBlockPos())) continue;
-                    if (BlockPlacement.intersectsPlayer(position) || BlockPlacement.hasBlockingEntity(new Box(position))) continue;
-                    if (currentEye.squaredDistanceTo(placement.hitResult().getPos()) > reachSquared) continue;
-                    Vec3d center = Vec3d.ofCenter(position);
-                    float exposure = ExplosionDamage.exposure(center, targetBox, target, null, null);
-                    double distanceSquared = feet.squaredDistanceTo(center);
-                    double score = (1.0 - (double) exposure) * 100.0 + distanceSquared * 0.01;
-                    if (!(score < bestScore)) continue;
-                    bestScore = score;
-                    best = placement;
-                }
-            }
-        }
-        return best;
     }
 
     private boolean sentRayHits(BlockPos position) {
@@ -998,7 +928,6 @@ public class AutoAnchor extends Module {
         CatalogSettings.append(Module, activateKey);
         CatalogSettings.append(Module, glowstoneStart);
         CatalogSettings.append(Module, repeat);
-        CatalogSettings.append(Module, placeNearEnemy);
         CatalogSettings.append(Module, autoAim);
         CatalogSettings.append(Module, silentAim);
         CatalogSettings.append(Module, rotationSpeed);
