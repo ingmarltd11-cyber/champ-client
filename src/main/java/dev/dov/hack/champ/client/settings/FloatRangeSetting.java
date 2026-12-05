@@ -75,10 +75,14 @@ public class FloatRangeSetting extends Setting {
 
     
     public float sampleGaussian() {
-        float mean = (lowerValue + upperValue) / 2.0f;
-        float deviation = (upperValue - lowerValue) / 6.0f;
+        return sampleGaussian(lowerValue, upperValue, 1f);
+    }
+
+    public static float sampleGaussian(float lower, float upper, float spread) {
+        float mean = (lower + upper) / 2f;
+        float deviation = spread * (upper - lower) / 6f;
         float sample = (float) (MathRng.random.nextGaussian() * deviation + mean);
-        return Math.max(lowerValue, Math.min(upperValue, sample));
+        return Math.max(lower, Math.min(upper, sample));
     }
 
     @Override public CharSequence getUnit() { return unit; }

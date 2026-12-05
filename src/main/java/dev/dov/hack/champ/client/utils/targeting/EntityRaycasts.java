@@ -63,8 +63,12 @@ public final class EntityRaycasts implements MinecraftAccess {
         if (CLIENT.crosshairTarget != null && CLIENT.crosshairTarget.getType() == HitResult.Type.BLOCK) {
             return null;
         }
+        return raycastDirection(player, range, player.getRotationVec(1.0F));
+    }
+
+    public static EntityHitResult raycastDirection(PlayerEntity player, double range, Vec3d direction) {
         Vec3d start = player.getEyePos();
-        Vec3d end = start.add(player.getRotationVec(1.0F).multiply(range));
+        Vec3d end = start.add(direction.multiply(range));
         BlockHitResult blockHit = CLIENT.world.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
         Vec3d limitedEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getPos();
         return ProjectileUtil.raycast(player, start, limitedEnd, player.getBoundingBox().stretch(limitedEnd.subtract(start)).expand(1.0), EntityRaycasts::canRaycastLivingEntity, range * range);

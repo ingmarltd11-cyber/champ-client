@@ -131,6 +131,13 @@ public final class RotationRequest {
         };
         if (!precise && targeting.randomize()) selected = randomizePoint(selected, box, targeting.mode());
         Vec3d preferred = precise ? selected : center.lerp(selected, (double) targeting.pointWeight() / 100.0);
+        if (targeting.jitter()) {
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            preferred = new Vec3d(
+                    MathHelper.clamp(preferred.x + rng.nextDouble(-0.035, 0.035), box.minX, box.maxX),
+                    MathHelper.clamp(preferred.y + rng.nextDouble(-0.035, 0.035), box.minY, box.maxY),
+                    MathHelper.clamp(preferred.z + rng.nextDouble(-0.035, 0.035), box.minZ, box.maxZ));
+        }
         if (visible(preferred, tickDelta)) {
             cachedTarget = null;
             cachedLocalPoint = null;

@@ -141,8 +141,7 @@ public class TriggerBot extends Module {
         if (target.isDead() || !target.isAlive()) return;
         if (target instanceof PlayerEntity player && !attackShields.getValue()
                 && EntityPredicates.isBlocking(player) && !EntityPredicates.isOutsideBlockingArc(player)) return;
-        float tickProgress = (float) sampledAttackCooldown - (float) AttackCooldownTracker.confirmedDamageDelayTicks(target);
-        if ((double) client.player.getAttackCooldownProgress(tickProgress) < sampledAttackCooldown) return;
+        if (!cooldownReady(client.player, target, sampledAttackCooldown)) return;
         if (!reactionTimer.hasElapsedMillis((double) reactionDelayMillis)) return;
         if (!attackTimer.hasElapsedMillis((double) attackDelayMillis)) return;
         if (lastAttackTick == (long) client.player.age) return;
@@ -159,6 +158,11 @@ public class TriggerBot extends Module {
         attackDelayMillis = (long) attackDelay.sampleGaussian();
         sampleAttackCooldown();
         lastAttackTick = client.player.age;
+    }
+
+    static boolean cooldownReady(PlayerEntity player, LivingEntity target, double threshold) {
+        float progress = (float) threshold - (float) AttackCooldownTracker.confirmedDamageDelayTicks(target);
+        return player.getAttackCooldownProgress(progress) >= threshold;
     }
 
     private EntityHitResult findAttackTarget(float distance) {
