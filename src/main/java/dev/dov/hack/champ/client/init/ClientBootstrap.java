@@ -23,7 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
 public final class ClientBootstrap {
-    private static final int FEATURE_DEFINITION_COUNT = 99;
+    private static final int FEATURE_DEFINITION_COUNT = 101;
     
     public enum State { NEW, PREPARED, INITIALIZING, INITIALIZED, FAILED }
     public record SkippedFeature(String name, Throwable cause) {

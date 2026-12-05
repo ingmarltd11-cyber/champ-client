@@ -10,6 +10,8 @@ public final class FeatureCatalog {
 
     public static List<FeatureDefinition> definitions() {
         return List.of(
+            new FeatureDefinition("Block ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.BlockESP::new, module -> module.initSettings()),
+            new FeatureDefinition("Storage ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.StorageESP::new, module -> module.initSettings()),
             new FeatureDefinition("Silent Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.SilentAura::new, module -> module.initSettings()),
             new FeatureDefinition("Breach Swap", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.BreachSwap::new, module -> module.initSettings()),
             new FeatureDefinition("Chunk Finder", ModuleCategory.WORLD, dev.dov.hack.champ.client.modules.impl.world.ChunkFinder::new, module -> module.initSettings()),
