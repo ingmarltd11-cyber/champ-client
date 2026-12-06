@@ -8,6 +8,8 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
 import net.minecraft.client.input.MouseInput;
 import org.lwjgl.glfw.GLFW;
+import dev.dov.hack.champ.client.modules.impl.render.Zoom;
+import dev.dov.hack.champ.client.modules.impl.render.Freelook;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -51,6 +53,22 @@ public class MouseMixin {
                 ? MinecraftClient.getInstance().getWindow().getHandle() : window;
     }
 
+    @Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
+    private void champ$cameraScroll(long window, double horizontal, double vertical, CallbackInfo callback) {
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null || MinecraftClient.getInstance().currentScreen != null
+                || window != MinecraftClient.getInstance().getWindow().getHandle() || vertical == 0) return;
+        Zoom zoom = (Zoom) ChampClient.ModuleManager.findFeature(Zoom.class);
+        if (zoom != null && zoom.isEnabled() && zoom.scroll(vertical)) {
+            callback.cancel();
+            return;
+        }
+        Freelook look = (Freelook) ChampClient.ModuleManager.findFeature(Freelook.class);
+        if (look != null && look.isEnabled()) {
+            look.scroll(vertical);
+            callback.cancel();
+        }
+    }
+
     @Inject(method = "updateMouse", at = @At("HEAD"))
     private void updateMouseDeltas(CallbackInfo callback) {
         if (ChampClient.eventsDisabled) {
@@ -58,8 +76,10 @@ public class MouseMixin {
         }
         MouseMovementEvent.Pre event = new MouseMovementEvent.Pre(cursorDeltaX, cursorDeltaY);
         event.post();
-        cursorDeltaX = event.deltaX;
-        cursorDeltaY = event.deltaY;
+        Zoom zoom = ChampClient.ModuleManager == null ? null : (Zoom) ChampClient.ModuleManager.findFeature(Zoom.class);
+        double scale = zoom != null && zoom.isEnabled() ? zoom.sensitivityScale() : 1;
+        cursorDeltaX = event.deltaX * scale;
+        cursorDeltaY = event.deltaY * scale;
     }
 
     @Inject(method = "updateMouse", at = @At("TAIL"), cancellable = true)

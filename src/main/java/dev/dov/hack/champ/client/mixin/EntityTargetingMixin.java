@@ -1,6 +1,7 @@
 package dev.dov.hack.champ.client.mixin;
 
 import dev.dov.hack.champ.client.ChampClient;
+import dev.dov.hack.champ.client.modules.impl.render.Freelook;
 import dev.dov.hack.champ.client.MinecraftAccess;
 import dev.dov.hack.champ.client.event.movement.RotationContext;
 import dev.dov.hack.champ.client.event.movement.RotationEvent;
@@ -40,6 +41,12 @@ public abstract class EntityTargetingMixin {
             if (freecam != null && freecam.isEnabled() && freecam.getCameraPosition() != null) {
                 freecam.rotateCamera((float) cursorDeltaX, (float) cursorDeltaY);
                 callback.cancel();
+            } else {
+                Freelook look = (Freelook) ChampClient.ModuleManager.findFeature(Freelook.class);
+                if (look != null && look.isEnabled()) {
+                    look.turn(cursorDeltaX, cursorDeltaY);
+                    callback.cancel();
+                }
             }
         }
     }

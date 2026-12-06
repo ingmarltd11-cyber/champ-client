@@ -94,6 +94,10 @@ public final class ExplosionDamage implements MinecraftAccess {
         return reducedDamage(entity, explosion, 6.0F, 1.0F);
     }
 
+    public static float exposedCrystalDamage(LivingEntity entity, Vec3d explosion) {
+        return reducedDamage(entity, explosion, 6f, exposure(explosion, entity.getBoundingBox(), entity, null, null));
+    }
+
     private static float reducedDamage(LivingEntity entity, Vec3d explosion, float power, float exposure) {
         float diameter = power * 2.0F;
         double normalizedDistance = Math.sqrt(entity.squaredDistanceTo(explosion)) / (double) diameter;

@@ -1,6 +1,8 @@
 package dev.dov.hack.champ.client.mixin;
 
 import dev.dov.hack.champ.client.ChampClient;
+import dev.dov.hack.champ.client.modules.impl.render.Crosshair;
+import net.minecraft.client.MinecraftClient;
 import dev.dov.hack.champ.client.event.render.InGameHudEvent;
 import dev.dov.hack.champ.client.event.render.NauseaOverlayEvent;
 import dev.dov.hack.champ.client.event.render.PortalOverlayEvent;
@@ -18,6 +20,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(InGameHud.class)
 public abstract class InGameHudMixin {
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    private void champ$drawCrosshair(DrawContext context, RenderTickCounter ticks, CallbackInfo callback) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null || client.player == null
+                || !client.options.getPerspective().isFirstPerson() || client.player.isSpectator()) return;
+        Crosshair crosshair = (Crosshair) ChampClient.ModuleManager.findFeature(Crosshair.class);
+        if (crosshair != null && crosshair.isEnabled()) {
+            crosshair.draw(context);
+            callback.cancel();
+        }
+    }
+
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void onRenderHead(DrawContext context, RenderTickCounter tickCounter, CallbackInfo callback) {
         if (!ChampClient.eventsDisabled) {

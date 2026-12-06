@@ -4,6 +4,12 @@ import dev.dov.hack.champ.client.platform.Platform;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.dov.hack.champ.client.ChampClient;
+import dev.dov.hack.champ.client.modules.impl.render.*;
+import dev.dov.hack.champ.client.mixin.accessor.GameRendererAccessor;
+import net.minecraft.client.render.DefaultFramebufferSet;
+import net.minecraft.util.Identifier;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.dov.hack.champ.client.event.render.WorldRenderEvent;
 import dev.dov.hack.champ.client.gfx.FullscreenEffects;
 import dev.dov.hack.champ.client.render.bridge.MinecraftRenderState;
@@ -26,6 +32,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin implements Platform.RenderLoop {
+    @ModifyReturnValue(method = "getFov", at = @At("RETURN"))
+    private float champ$zoom(float original) {
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null) return original;
+        Zoom zoom = (Zoom) ChampClient.ModuleManager.findFeature(Zoom.class);
+        return zoom != null && zoom.isEnabled() ? zoom.fov(original) : original;
+    }
+
+    @ModifyExpressionValue(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;getBasicProjectionMatrix(F)Lorg/joml/Matrix4f;"))
+    private Matrix4f champ$aspect(Matrix4f projection) {
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null) return projection;
+        Aspect aspect = (Aspect) ChampClient.ModuleManager.findFeature(Aspect.class);
+        if (aspect != null && aspect.isEnabled()) projection.m00(projection.m11() / aspect.ratio());
+        return projection;
+    }
+
+    @Inject(method = "renderWorld", at = @At("RETURN"))
+    private void champ$applyWorldEffects(RenderTickCounter ticks, CallbackInfo ci) {
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null) return;
+        MotionBlur blur = (MotionBlur) ChampClient.ModuleManager.findFeature(MotionBlur.class);
+        ColorGrading grading = (ColorGrading) ChampClient.ModuleManager.findFeature(ColorGrading.class);
+        if (blur != null && blur.isEnabled()) champ$applyEffect(blur.effect());
+        if (grading != null && grading.isEnabled()) champ$applyEffect(grading.effect());
+    }
+
+    @Unique private void champ$applyEffect(String name) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        var effect = client.getShaderLoader().loadPostEffect(Identifier.of("champ", name), DefaultFramebufferSet.MAIN_ONLY);
+        if (effect != null) effect.render(client.getFramebuffer(), ((GameRendererAccessor) this).getPool());
+    }
+
     @Shadow @Final private FogRenderer fogRenderer;
     @Shadow @Final private GuiRenderer guiRenderer;
     @Shadow protected abstract void bobView(MatrixStack matrices, float tickProgress);

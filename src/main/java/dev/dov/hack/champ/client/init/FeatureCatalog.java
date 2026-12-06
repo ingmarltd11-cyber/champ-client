@@ -10,6 +10,15 @@ public final class FeatureCatalog {
 
     public static List<FeatureDefinition> definitions() {
         return List.of(
+            new FeatureDefinition("Freelook", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.Freelook::new, module -> module.initSettings()),
+            new FeatureDefinition("Zoom", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.Zoom::new, module -> module.initSettings()),
+            new FeatureDefinition("Aspect Ratio", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.Aspect::new, module -> module.initSettings()),
+            new FeatureDefinition("Custom Crosshair", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.Crosshair::new, module -> module.initSettings()),
+            new FeatureDefinition("Block Overlay", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.BlockOverlay::new, module -> module.initSettings()),
+            new FeatureDefinition("Motion Blur", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.MotionBlur::new, module -> module.initSettings()),
+            new FeatureDefinition("Color Grading", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.ColorGrading::new, module -> module.initSettings()),
+            new FeatureDefinition("Auto Schematic Builder", ModuleCategory.WORLD, dev.dov.hack.champ.client.modules.impl.world.SchematicBuilder::new, module -> module.initSettings()),
+            new FeatureDefinition("Crystal Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.CrystalAura::new, module -> module.initSettings()),
             new FeatureDefinition("Block ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.BlockESP::new, module -> module.initSettings()),
             new FeatureDefinition("Storage ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.StorageESP::new, module -> module.initSettings()),
             new FeatureDefinition("Silent Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.SilentAura::new, module -> module.initSettings()),
