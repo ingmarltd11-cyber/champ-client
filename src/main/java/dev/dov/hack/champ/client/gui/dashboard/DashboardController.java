@@ -15,6 +15,7 @@ import dev.dov.hack.champ.client.render.ui.UiRenderer;
 import dev.dov.hack.champ.client.render.font.FontAsset;
 import dev.dov.hack.champ.client.gui.DashboardScreen;
 import dev.dov.hack.champ.client.gui.HudEditorScreen;
+import dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct;
 import dev.dov.hack.champ.client.runtime.ScriptFiles;
 import dev.dov.hack.champ.client.keyboard.InputKey;
 import dev.dov.hack.champ.client.keyboard.BindMode;
@@ -96,7 +97,6 @@ public final class DashboardController {
     private static final String CONFIGS_NAV_LABEL = "Configs";
     private static final String FRIENDS_NAV_LABEL = "Friends";
     private static final String OVERLAYS_NAV_LABEL = "Overlays";
-    private static final String SETTINGS_LABEL = "Settings";
     private static final String MODIFY_HUD_NAV_LABEL = "Modify HUD";
     private static final String FRIENDS_TITLE = "Friends";
     private static final String FRIENDS_DESCRIPTION = "Players Champ will never target";
@@ -703,7 +703,7 @@ public final class DashboardController {
         for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.COMBAT, DashboardIcon.VISUALS, DashboardIcon.UTILITY, DashboardIcon.WORLD, DashboardIcon.PLANET, DashboardIcon.MANAGER, DashboardIcon.LEGIT, DashboardIcon.FILTER, DashboardIcon.EDITOR_IMPORT}) {
             preloadIcon(scale, icon, 16.0f, 16.0f);
         }
-        for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CONFIGS, DashboardIcon.SCRIPTS, DashboardIcon.FRIENDS, DashboardIcon.PROFILE, DashboardIcon.OVERLAYS, DashboardIcon.MODIFY_HUD, DashboardIcon.SETTINGS, DashboardIcon.DELETE, DashboardIcon.MORE}) {
+        for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CONFIGS, DashboardIcon.SCRIPTS, DashboardIcon.FRIENDS, DashboardIcon.PROFILE, DashboardIcon.OVERLAYS, DashboardIcon.MODIFY_HUD, DashboardIcon.DELETE, DashboardIcon.MORE}) {
             preloadIcon(scale, icon, 20.0f, 20.0f);
         }
         for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CHEVRON, DashboardIcon.GHOST, DashboardIcon.DANGER, DashboardIcon.SCRIPT_CARD, DashboardIcon.EDITOR_RUN}) {
@@ -767,15 +767,6 @@ public final class DashboardController {
         localOffsetX = slideX;
         layerOpacity = pageProgress * contentProgress;
         switch (page) {
-            case SETTINGS -> {
-                painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
-                painter(renderer).text(FontAsset.INTER_SEMI_BOLD, SETTINGS_LABEL, 354.0f, 54.0f, 20.0f, -1);
-                UiRect bounds = selfDestructBounds();
-                painter(renderer).panel(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 6.0f, 452984831, 1.0f, 268435455);
-                String label = isConfirmationActive("settings/self-destruct") ? "Confirm Self Destruct" : "Self Destruct";
-                painter(renderer).text(FontAsset.INTER, label, bounds.x()+12, bounds.y()+12, 14, -1);
-                painter(renderer).text(FontAsset.INTER, "Shut down Champ until Minecraft restarts.", 354, 136, 13, 1728053247);
-            }
             case Module -> renderModulePage(renderer);
             case OVERLAYS -> renderOverlaysPage(renderer);
             case CONFIGS -> renderConfigsPage(renderer);
@@ -903,7 +894,6 @@ public final class DashboardController {
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 52.0f, FRIENDS_NAV_LABEL, DashboardIcon.FRIENDS, page == DashboardPage.FRIENDS);
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 104.0f, OVERLAYS_NAV_LABEL, DashboardIcon.OVERLAYS, page == DashboardPage.OVERLAYS);
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 156.0f, MODIFY_HUD_NAV_LABEL, DashboardIcon.MODIFY_HUD, false);
-        renderSidebarLink(renderer, 42.0f, sidebarFooterY + 208.0f, SETTINGS_LABEL, DashboardIcon.SETTINGS, page == DashboardPage.SETTINGS);
     }
 
     private void renderCategoryHeading(UiRenderer renderer, float x, float y, float width, float height, CharSequence label, DashboardIcon icon, boolean selected, boolean chevron) {
@@ -924,6 +914,7 @@ public final class DashboardController {
         painter(renderer).icon(icon, x + 214.0f, y + 10.0f, 20.0f, 20.0f, 1.0f, DashboardColors.interpolate(-5000269, -1, tint));
     }
 
+    private static final String SELF_DESTRUCT_ID = "internals/self-destruct";
     private static UiRect selfDestructBounds() { return new UiRect(354, 86, 220, 40); }
 
     private void renderModulePage(UiRenderer renderer) {
@@ -935,6 +926,13 @@ public final class DashboardController {
         painter(renderer).text(FontAsset.INTER, title, 885.0f, 48.0f, 14.0f, -1);
         painter(renderer).text(FontAsset.INTER, moduleHeaderDescription(), 903.0f + titleWidth, 48.5f, 13.0f, -2130706433);
         if (selectedFeature == null) return;
+        if (selectedFeature instanceof SelfDestruct) {
+            UiRect bounds = selfDestructBounds();
+            painter(renderer).panel(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 6.0f, 452984831, 1.0f, 268435455);
+            String label = isConfirmationActive(SELF_DESTRUCT_ID) ? "Confirm Self Destruct" : "Self Destruct";
+            painter(renderer).text(FontAsset.INTER, label, bounds.x()+12, bounds.y()+12, 14, -1);
+            return;
+        }
         if (hasAnchorTabs()) {
             for (AnchorTab tab : AnchorTab.values()) {
                 UiRect rect = tab.bounds();
@@ -2670,19 +2668,9 @@ public final class DashboardController {
             MinecraftRenderState.setScreen(new HudEditorScreen());
             return;
         }
-        if (ui.interact("sidebar/settings", new UiRect(42.0f, sidebarFooterY + 208.0f, 246.0f, 40.0f)).clicked()) {
-            changePage(DashboardPage.SETTINGS);
-        }
         if (easedProgress(pageChangedAtNanos, 220) >= 0.98f) {
             ui.pushClip(new UiRect(330.0f, 30.0f, 1560.0f, 1020.0f));
             switch (page) {
-                case SETTINGS -> {
-                    if (ui.interact("settings/self-destruct", selfDestructBounds()).clicked()
-                            && confirmConfigAction("settings/self-destruct") && ChampClient.ModuleManager != null) {
-                        Module action = ChampClient.ModuleManager.findFeature(dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct.class);
-                        if (action != null) action.setEnabled(true);
-                    }
-                }
                 case Module -> handleModuleInput();
                 case OVERLAYS -> handleOverlayInput();
                 case CONFIGS -> handleConfigsInput();
@@ -3854,6 +3842,11 @@ public final class DashboardController {
                 && !header.contains(mouseX, mouseY)) textFocus = TextInputFocus.NONE;
         if (ui.interact(MODULE_SEARCH_ID, header).clicked()) textFocus = TextInputFocus.MODULE_SEARCH;
         if (selectedFeature != null) {
+            if (selectedFeature instanceof SelfDestruct) {
+                if (ui.interact(SELF_DESTRUCT_ID, selfDestructBounds()).clicked() && confirmConfigAction(SELF_DESTRUCT_ID))
+                    selectedFeature.setEnabled(true);
+                return;
+            }
             if (hasAnchorTabs()) {
                 for (AnchorTab tab : AnchorTab.values()) {
                     if (ui.interact("anchor_tab_" + tab.name(), tab.bounds()).clicked()) {

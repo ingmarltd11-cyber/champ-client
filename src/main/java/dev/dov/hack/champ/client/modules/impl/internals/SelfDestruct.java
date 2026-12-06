@@ -17,7 +17,6 @@ public class SelfDestruct extends Module {
         super(new ModuleInfo("Self Destruct", "Shut down Champ for this game session.", ModuleCategory.INTERNALS));
     }
 
-    @Override public boolean isVisible() { return false; }
     @Override public boolean isKeybindable() { return false; }
     @Override public boolean isPersistent() { return false; }
 
