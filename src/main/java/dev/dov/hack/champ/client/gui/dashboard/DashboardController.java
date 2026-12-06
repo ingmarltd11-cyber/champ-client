@@ -770,6 +770,11 @@ public final class DashboardController {
             case SETTINGS -> {
                 painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
                 painter(renderer).text(FontAsset.INTER_SEMI_BOLD, SETTINGS_LABEL, 354.0f, 54.0f, 20.0f, -1);
+                UiRect bounds = selfDestructBounds();
+                painter(renderer).panel(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 6.0f, 452984831, 1.0f, 268435455);
+                String label = isConfirmationActive("settings/self-destruct") ? "Confirm Self Destruct" : "Self Destruct";
+                painter(renderer).text(FontAsset.INTER, label, bounds.x()+12, bounds.y()+12, 14, -1);
+                painter(renderer).text(FontAsset.INTER, "Shut down Champ until Minecraft restarts.", 354, 136, 13, 1728053247);
             }
             case Module -> renderModulePage(renderer);
             case OVERLAYS -> renderOverlaysPage(renderer);
@@ -918,6 +923,8 @@ public final class DashboardController {
         painter(renderer).text(FontAsset.INTER, label, x + 12.0f, y + 12.0f, 14.0f, DashboardColors.interpolate(-1275068417, -1, tint));
         painter(renderer).icon(icon, x + 214.0f, y + 10.0f, 20.0f, 20.0f, 1.0f, DashboardColors.interpolate(-5000269, -1, tint));
     }
+
+    private static UiRect selfDestructBounds() { return new UiRect(354, 86, 220, 40); }
 
     private void renderModulePage(UiRenderer renderer) {
         layoutSettings();
@@ -2669,6 +2676,13 @@ public final class DashboardController {
         if (easedProgress(pageChangedAtNanos, 220) >= 0.98f) {
             ui.pushClip(new UiRect(330.0f, 30.0f, 1560.0f, 1020.0f));
             switch (page) {
+                case SETTINGS -> {
+                    if (ui.interact("settings/self-destruct", selfDestructBounds()).clicked()
+                            && confirmConfigAction("settings/self-destruct") && ChampClient.ModuleManager != null) {
+                        Module action = ChampClient.ModuleManager.findFeature(dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct.class);
+                        if (action != null) action.setEnabled(true);
+                    }
+                }
                 case Module -> handleModuleInput();
                 case OVERLAYS -> handleOverlayInput();
                 case CONFIGS -> handleConfigsInput();

@@ -969,13 +969,7 @@ public final class FeatureDefaults {
 
     public static void initialize(dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct Module) {
 
-        dev.dov.hack.champ.client.settings.BooleanSetting preparedReplaceMods = new dev.dov.hack.champ.client.settings.BooleanSetting(CatalogText.literal("Replace Mods"), false);
-        dev.dov.hack.champ.client.settings.TextSetting preparedUrl = new dev.dov.hack.champ.client.settings.TextSetting(CatalogText.literal("URL"), "");
-
-        dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct.assignBootstrapSettings(Module, preparedReplaceMods, preparedUrl);
-
         Module.settings.clear();
-        dev.dov.hack.champ.client.modules.impl.internals.SelfDestruct.appendBootstrapSettings(Module);
         Module.postInitialize();
     }
 
