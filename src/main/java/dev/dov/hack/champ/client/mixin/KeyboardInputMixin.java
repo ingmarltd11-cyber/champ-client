@@ -3,6 +3,7 @@ package dev.dov.hack.champ.client.mixin;
 import dev.dov.hack.champ.client.ChampClient;
 import dev.dov.hack.champ.client.event.input.PlayerInputEvent;
 import dev.dov.hack.champ.client.modules.impl.render.Freecam;
+import dev.dov.hack.champ.client.modules.impl.combat.AntiFireball;
 import dev.dov.hack.champ.client.keyboard.KeybindingCache;
 import dev.dov.hack.champ.client.mixin.accessor.KeyBindingAccessor;
 import net.minecraft.client.input.Input;
@@ -54,6 +55,12 @@ public abstract class KeyboardInputMixin extends Input {
                 ? null : (Freecam) ChampClient.ModuleManager.findFeature(Freecam.class);
             if (freecam != null && freecam.isEnabled() && !event.allowMovementInFreecam) {
                 playerInput = new PlayerInput(false, false, false, false, false, false, false);
+                movementVector = Vec2f.ZERO;
+            }
+            AntiFireball antiFireball = ChampClient.ModuleManager == null ? null
+                    : (AntiFireball) ChampClient.ModuleManager.findFeature(AntiFireball.class);
+            if (antiFireball != null && antiFireball.isEnabled() && antiFireball.prepareStrike()) {
+                playerInput = new PlayerInput(false, false, false, false, playerInput.jump(), playerInput.sneak(), false);
                 movementVector = Vec2f.ZERO;
             }
         }

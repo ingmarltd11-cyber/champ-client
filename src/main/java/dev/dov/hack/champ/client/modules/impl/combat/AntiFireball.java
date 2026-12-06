@@ -27,6 +27,7 @@ public final class AntiFireball extends Module {
     private final Map<FireballEntity, Boolean> rolls = new WeakHashMap<>();
     private ClientWorld world;
     private FireballEntity target;
+    private FireballEntity preparedStrike;
 
     public AntiFireball() {
         super(new ModuleInfo("Anti Fireball", "Deflect approaching fireballs within reach.", ModuleCategory.COMBAT));
@@ -67,6 +68,7 @@ public final class AntiFireball extends Module {
             world = client.world;
         }
         target = null;
+        preparedStrike = null;
         if (ready()) {
             double soonest = Double.POSITIVE_INFINITY;
             for (var ball : world.getEntitiesByClass(FireballEntity.class, client.player.getBoundingBox().expand(range.getValue()+1), e -> true)) {
@@ -105,10 +107,24 @@ public final class AntiFireball extends Module {
                 RotationSettings.uniform(visibility, transition, mode.isSelected("Fast") ? 720f : 150f));
     }
 
-    @Subscribe private void deflect(MovementPacketEvent.Post event) {
-        if (target == null || !ready() || !rotations().isOwnedBy(this) || !Double.isFinite(approach(target))) return;
+    private boolean withinStrikeRange() {
+        if (target == null || !ready() || !rotations().isOwnedBy(this) || !Double.isFinite(approach(target))) return false;
         double reach = client.player.getEntityInteractionRange();
-        if (target.getBoundingBox().squaredMagnitude(client.player.getEyePos()) > reach * reach) return;
+        return target.getBoundingBox().squaredMagnitude(client.player.getEyePos()) <= reach * reach;
+    }
+
+    public boolean prepareStrike() {
+        preparedStrike = null;
+        if (!withinStrikeRange()) return false;
+        var look = rotations().effectiveRotation();
+        if (client.player.getRotationVector(look.pitch(), look.yaw()).dotProduct(direction(target)) < .997) return false;
+        preparedStrike = target;
+        client.player.setSprinting(false);
+        return true;
+    }
+
+    @Subscribe private void deflect(MovementPacketEvent.Post event) {
+        if (preparedStrike == null || preparedStrike != target || !withinStrikeRange()) return;
         var look = rotations().serverRotation();
         if (look == null || client.player.getRotationVector(look.pitch(),look.yaw()).dotProduct(direction(target)) < .997) return;
         client.interactionManager.attackEntity(client.player, target);
@@ -120,6 +136,7 @@ public final class AntiFireball extends Module {
 
     @Override public void onDisable() {
         rolls.clear();
+        preparedStrike = null;
         target = null;
         world = null;
         rotations().cancel(this);
