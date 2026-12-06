@@ -8,7 +8,7 @@ public final class DashboardLayout {
 
     
     public static float contentHeight() {
-        return 842.0f;
+        return 790.0f;
     }
 
     

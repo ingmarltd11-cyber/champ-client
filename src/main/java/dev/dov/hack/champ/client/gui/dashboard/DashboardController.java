@@ -96,6 +96,7 @@ public final class DashboardController {
     private static final String CONFIGS_NAV_LABEL = "Configs";
     private static final String FRIENDS_NAV_LABEL = "Friends";
     private static final String OVERLAYS_NAV_LABEL = "Overlays";
+    private static final String SETTINGS_LABEL = "Settings";
     private static final String MODIFY_HUD_NAV_LABEL = "Modify HUD";
     private static final String FRIENDS_TITLE = "Friends";
     private static final String FRIENDS_DESCRIPTION = "Players Champ will never target";
@@ -566,7 +567,7 @@ public final class DashboardController {
         mouseX = -1.0f;
         mouseY = -1.0f;
         sidebarIndicatorY = 212.0f;
-        sidebarFooterY = 790.0f;
+        sidebarFooterY = DashboardLayout.contentHeight();
         previousFrameNanos = System.nanoTime();
         openedAtNanos = System.nanoTime();
         pageChangedAtNanos = System.nanoTime();
@@ -702,7 +703,7 @@ public final class DashboardController {
         for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.COMBAT, DashboardIcon.VISUALS, DashboardIcon.UTILITY, DashboardIcon.WORLD, DashboardIcon.PLANET, DashboardIcon.MANAGER, DashboardIcon.LEGIT, DashboardIcon.FILTER, DashboardIcon.EDITOR_IMPORT}) {
             preloadIcon(scale, icon, 16.0f, 16.0f);
         }
-        for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CONFIGS, DashboardIcon.SCRIPTS, DashboardIcon.FRIENDS, DashboardIcon.PROFILE, DashboardIcon.OVERLAYS, DashboardIcon.MODIFY_HUD, DashboardIcon.DELETE, DashboardIcon.MORE}) {
+        for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CONFIGS, DashboardIcon.SCRIPTS, DashboardIcon.FRIENDS, DashboardIcon.PROFILE, DashboardIcon.OVERLAYS, DashboardIcon.MODIFY_HUD, DashboardIcon.SETTINGS, DashboardIcon.DELETE, DashboardIcon.MORE}) {
             preloadIcon(scale, icon, 20.0f, 20.0f);
         }
         for (DashboardIcon icon : new DashboardIcon[]{DashboardIcon.CHEVRON, DashboardIcon.GHOST, DashboardIcon.DANGER, DashboardIcon.SCRIPT_CARD, DashboardIcon.EDITOR_RUN}) {
@@ -766,6 +767,10 @@ public final class DashboardController {
         localOffsetX = slideX;
         layerOpacity = pageProgress * contentProgress;
         switch (page) {
+            case SETTINGS -> {
+                painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
+                painter(renderer).text(FontAsset.INTER_SEMI_BOLD, SETTINGS_LABEL, 354.0f, 54.0f, 20.0f, -1);
+            }
             case Module -> renderModulePage(renderer);
             case OVERLAYS -> renderOverlaysPage(renderer);
             case CONFIGS -> renderConfigsPage(renderer);
@@ -893,6 +898,7 @@ public final class DashboardController {
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 52.0f, FRIENDS_NAV_LABEL, DashboardIcon.FRIENDS, page == DashboardPage.FRIENDS);
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 104.0f, OVERLAYS_NAV_LABEL, DashboardIcon.OVERLAYS, page == DashboardPage.OVERLAYS);
         renderSidebarLink(renderer, 42.0f, sidebarFooterY + 156.0f, MODIFY_HUD_NAV_LABEL, DashboardIcon.MODIFY_HUD, false);
+        renderSidebarLink(renderer, 42.0f, sidebarFooterY + 208.0f, SETTINGS_LABEL, DashboardIcon.SETTINGS, page == DashboardPage.SETTINGS);
     }
 
     private void renderCategoryHeading(UiRenderer renderer, float x, float y, float width, float height, CharSequence label, DashboardIcon icon, boolean selected, boolean chevron) {
@@ -2656,6 +2662,9 @@ public final class DashboardController {
         if (ui.interact(SIDEBAR_HUD_EDITOR_INPUT_ID, new UiRect(42.0f, sidebarFooterY + 156.0f, 246.0f, 40.0f)).clicked()) {
             MinecraftRenderState.setScreen(new HudEditorScreen());
             return;
+        }
+        if (ui.interact("sidebar/settings", new UiRect(42.0f, sidebarFooterY + 208.0f, 246.0f, 40.0f)).clicked()) {
+            changePage(DashboardPage.SETTINGS);
         }
         if (easedProgress(pageChangedAtNanos, 220) >= 0.98f) {
             ui.pushClip(new UiRect(330.0f, 30.0f, 1560.0f, 1020.0f));
