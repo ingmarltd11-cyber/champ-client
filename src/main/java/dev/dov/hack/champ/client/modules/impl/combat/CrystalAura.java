@@ -41,7 +41,8 @@ public final class CrystalAura extends Module {
     private final BooleanSetting loot = new BooleanSetting("Protect Loot", true);
     private final BooleanSetting render = new BooleanSetting("Render", true);
     private final ColorSetting color = new ColorSetting("Render Color", 214,92,255,255);
-    private final BooleanSetting smooth = new BooleanSetting("Smooth Rotations", true);
+    private final BooleanSetting silent = new BooleanSetting("Silent Rotations", false);
+    private final BooleanSetting smooth = new BooleanSetting("Smooth Aim", true);
     private int placeWait, breakWait;
     private Box marker;
 
@@ -63,10 +64,13 @@ public final class CrystalAura extends Module {
             return;
         }
         marker = shot.crystal == null ? new Box(shot.hit.getBlockPos()) : shot.crystal.getBoundingBox();
-        if (!rotations().aim(this, RotationPriority.NORMAL, shot.aim,
-                RotationSettings.uniform(RotationVisibility.VISIBLE, smooth.getValue() ? AimTransition.EASED : AimTransition.SNAP,
-                        smooth.getValue() ? speed.getValue()*35 : 10000))) return;
-        if (dot(shot.aim) < .998) return;
+        var visibility = silent.getValue() ? RotationVisibility.SILENT : RotationVisibility.VISIBLE;
+        var transition = smooth.getValue() ? AimTransition.EASED : AimTransition.SNAP;
+        var settings = RotationSettings.uniform(visibility, transition, speed.getValue() * 35);
+        if (!rotations().aim(this, RotationPriority.NORMAL, shot.aim, settings)) return;
+        var look = rotations().effectiveRotation();
+        var direction = client.player.getRotationVector(look.pitch(), look.yaw());
+        if (direction.dotProduct(shot.aim.subtract(client.player.getEyePos()).normalize()) < .998) return;
         int jitter = pace.getValue() ? ThreadLocalRandom.current().nextInt(2) : 0;
         if (shot.crystal != null) {
             client.interactionManager.attackEntity(client.player, shot.crystal);

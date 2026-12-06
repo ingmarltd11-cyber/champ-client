@@ -172,6 +172,10 @@ public final class ModuleConfig implements AutoCloseable {
             Set<String> usedKeys = new HashSet<>();
             for (Setting setting : feature.settings) {
                 String key = SettingCodec.uniqueKey(setting, usedKeys);
+                if (!settings.has(key) && feature instanceof dev.dov.hack.champ.client.modules.impl.combat.CrystalAura
+                        && setting.getName().equals("Smooth Aim")) {
+                    key = Concat.shortHash(Concat.sequences(setting.getTypeId(), "Smooth Rotations", setting.getUnit()));
+                }
                 if (!settings.has(key)) {
                     continue;
                 }
