@@ -211,6 +211,10 @@ public final class RotationManager extends ClientHandler {
         request.returning(false);
     }
 
+    public void refreshAim(Module owner) {
+        if (isOwnedBy(owner) && !activeRequest.returning()) refresh(activeRequest);
+    }
+
     void refresh(RotationRequest request) {
         if (request == activeRequest && request.isActive()) request.refreshedTick(updateTick);
     }

@@ -1,6 +1,7 @@
 package dev.dov.hack.champ.client.modules.impl.combat;
 
 import dev.dov.hack.champ.client.event.Subscribe;
+import dev.dov.hack.champ.client.event.input.MouseMovementEvent;
 import dev.dov.hack.champ.client.event.lifecycle.ClientTickEvent;
 import dev.dov.hack.champ.client.event.render.WorldRenderEvent;
 import dev.dov.hack.champ.client.handlers.rotation.*;
@@ -92,10 +93,19 @@ public final class CrystalAura extends Module {
         }
     }
 
+    @Subscribe private void refreshAim(MouseMovementEvent.Post event) {
+        if (canAim()) rotations().refreshAim(this);
+        else rotations().beginReturn(this);
+    }
+
+    private boolean canAim() {
+        return !isOutsideWorld() && client.currentScreen == null && client.interactionManager != null
+                && client.player.isAlive() && !client.player.isSpectator() && !client.player.isUsingItem()
+                && (!hold.getValue() || key.getKey().isPressed());
+    }
+
     private Shot choose() {
-        if (isOutsideWorld() || client.currentScreen != null || client.interactionManager == null
-                || !client.player.isAlive() || client.player.isSpectator() || client.player.isUsingItem()
-                || hold.getValue() && !key.getKey().isPressed()) return null;
+        if (!canAim()) return null;
         PlayerEntity target = null;
         for (var player : client.world.getPlayers()) {
             if (player == client.player || !player.isAlive() || !TargetSelection.isValidTarget(player)
