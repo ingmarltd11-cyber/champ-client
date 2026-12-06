@@ -18,6 +18,7 @@ public final class FeatureCatalog {
             new FeatureDefinition("Motion Blur", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.MotionBlur::new, module -> module.initSettings()),
             new FeatureDefinition("Color Grading", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.ColorGrading::new, module -> module.initSettings()),
             new FeatureDefinition("Auto Schematic Builder", ModuleCategory.WORLD, dev.dov.hack.champ.client.modules.impl.world.SchematicBuilder::new, module -> module.initSettings()),
+            new FeatureDefinition("Anti Fireball", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.AntiFireball::new, module -> module.initSettings()),
             new FeatureDefinition("Crystal Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.CrystalAura::new, module -> module.initSettings()),
             new FeatureDefinition("Block ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.BlockESP::new, module -> module.initSettings()),
             new FeatureDefinition("Storage ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.StorageESP::new, module -> module.initSettings()),
