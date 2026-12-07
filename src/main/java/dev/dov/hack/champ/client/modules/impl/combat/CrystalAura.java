@@ -165,7 +165,7 @@ public final class CrystalAura extends Module {
         }
         float minimum = force.getKey().isPressed() || face.getValue() && weakened ? 1f : minDamage.getValue();
         float damage = ExplosionDamage.exposedCrystalDamage(target,pos);
-        if (damage < minimum) return 0;
+        if (damage < minimum || Teams.nearTeammate(pos, 12)) return 0;
         float self = ExplosionDamage.exposedCrystalDamage(client.player,pos);
         if (self > maxSelf.getValue() || self >= client.player.getHealth()+client.player.getAbsorptionAmount()) return 0;
         if (loot.getValue() && !client.world.getEntitiesByClass(ItemEntity.class, Box.of(pos,12,12,12),

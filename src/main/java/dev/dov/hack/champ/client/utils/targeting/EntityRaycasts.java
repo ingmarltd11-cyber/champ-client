@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.utils.targeting;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import static dev.dov.hack.champ.client.MinecraftAccess.CLIENT;
 import static dev.dov.hack.champ.client.init.CatalogText.literal;
 
@@ -54,7 +55,7 @@ public final class EntityRaycasts implements MinecraftAccess {
         }
         HitResult crosshair = CLIENT.crosshairTarget;
         if (crosshair instanceof EntityHitResult entityHit) {
-            if (!(entityHit.getEntity() instanceof LivingEntity)) {
+            if (!(entityHit.getEntity() instanceof LivingEntity) || Teams.protects(entityHit.getEntity())) {
                 return null;
             }
             double distanceSquared = player.getEyePos().squaredDistanceTo(entityHit.getPos());
@@ -67,6 +68,12 @@ public final class EntityRaycasts implements MinecraftAccess {
     }
 
     public static EntityHitResult raycastDirection(PlayerEntity player, double range, Vec3d direction) {
+        EntityHitResult hit = raycastView(player, range, direction);
+        return hit != null && Teams.protects(hit.getEntity()) ? null : hit;
+    }
+
+    // Keep allies as physical occluders. Quick Team also needs to select an existing ally.
+    public static EntityHitResult raycastView(PlayerEntity player, double range, Vec3d direction) {
         Vec3d start = player.getEyePos();
         Vec3d end = start.add(direction.multiply(range));
         BlockHitResult blockHit = CLIENT.world.raycast(new RaycastContext(start, end, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
@@ -95,7 +102,7 @@ public final class EntityRaycasts implements MinecraftAccess {
         if (!(hit instanceof EntityHitResult entityHit) || !range.isWithinRange(player, entityHit.getPos())) {
             return null;
         }
-        if (!(entityHit.getEntity() instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()) {
+        if (!(entityHit.getEntity() instanceof LivingEntity living) || Teams.protects(living) || !living.isAlive() || living.isRemoved()) {
             return null;
         }
         return entityHit;

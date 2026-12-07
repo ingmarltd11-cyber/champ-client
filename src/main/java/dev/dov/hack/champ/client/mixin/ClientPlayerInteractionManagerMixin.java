@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.mixin;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import dev.dov.hack.champ.client.ChampClient;
 import dev.dov.hack.champ.client.event.interaction.BlockInteractEvent;
 import dev.dov.hack.champ.client.event.interaction.EntityAttackEvent;
@@ -101,6 +102,10 @@ public abstract class ClientPlayerInteractionManagerMixin {
     @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
     private void beforeEntityAttack(PlayerEntity player, Entity target, CallbackInfo callback) {
         if (!ChampClient.eventsDisabled && ChampClient.ModuleManager != null) {
+            if (Teams.protects(target)) {
+                callback.cancel();
+                return;
+            }
             EntityAttackEvent.Pre event = new EntityAttackEvent.Pre(player, target);
             event.post();
             if (event.cancelled) {

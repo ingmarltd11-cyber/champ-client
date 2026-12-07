@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.modules.impl.render;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import static dev.dov.hack.champ.client.init.CatalogText.literal;
 
 import dev.dov.hack.champ.client.ChampClient;
@@ -122,7 +123,7 @@ public class Chams extends Module implements EntityMaterialSettings {
     }
 
     private boolean shouldOutline(Entity entity) {
-        if (!(entity instanceof LivingEntity)) {
+        if (!(entity instanceof LivingEntity) || Teams.protects(entity)) {
             return false;
         }
         if (entity == client.player) {

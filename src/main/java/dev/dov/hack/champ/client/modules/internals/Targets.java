@@ -268,8 +268,8 @@ public class Targets extends Module {
             return false;
         }
         if (teamChecks.isSelected(SCOREBOARD)) {
-            Team other = client.world.getScoreboard().getTeam(player.getNameForScoreboard());
-            Team local = client.world.getScoreboard().getTeam(client.player.getNameForScoreboard());
+            Team other = player.getScoreboardTeam();
+            Team local = client.player.getScoreboardTeam();
             if (other != null && other == local) {
                 return true;
             }

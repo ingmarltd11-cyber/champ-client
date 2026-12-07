@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.utils.targeting;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import static dev.dov.hack.champ.client.MinecraftAccess.CLIENT;
 
 import dev.dov.hack.champ.client.ChampClient;
@@ -22,7 +23,7 @@ public class TargetSelection implements MinecraftAccess {
 
     
     public static void recordAttack(Entity entity) {
-        if (CLIENT.player == null || !(entity instanceof LivingEntity living)) {
+        if (CLIENT.player == null || Teams.protects(entity) || !(entity instanceof LivingEntity living)) {
             return;
         }
         lastAttackedTarget = living;
@@ -35,7 +36,7 @@ public class TargetSelection implements MinecraftAccess {
 
     
     public static boolean isValidTarget(LivingEntity entity) {
-        if (entity == null || !entity.isAlive() || entity.isRemoved()
+        if (entity == null || Teams.protects(entity) || !entity.isAlive() || entity.isRemoved()
                 || entity.isDead() || entity.isSpectator() || CLIENT.player == null) {
             return false;
         }
@@ -78,7 +79,7 @@ public class TargetSelection implements MinecraftAccess {
     
     public static LivingEntity resolveTarget(LivingEntity suggested) {
         if (!isKeepTargetEnabled()) {
-            return suggested;
+            return Teams.protects(suggested) ? null : suggested;
         }
         if (prefersLastAttacked()) {
             return resolveLastAttacked();
@@ -158,7 +159,7 @@ public class TargetSelection implements MinecraftAccess {
         }
         double distanceSquared = distance * distance;
         for (PlayerEntity player : CLIENT.world.getPlayers()) {
-            if (player != CLIENT.player && player.isDead()
+            if (player != CLIENT.player && !Teams.protects(player) && player.isDead()
                     && CLIENT.player.squaredDistanceTo(player) < distanceSquared) {
                 return true;
             }

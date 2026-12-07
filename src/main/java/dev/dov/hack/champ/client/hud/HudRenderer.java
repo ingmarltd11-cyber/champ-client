@@ -30,6 +30,7 @@ import dev.dov.hack.champ.client.gui.animations.AnimationRegistry;
 import dev.dov.hack.champ.client.gui.animations.SpringSpec;
 import dev.dov.hack.champ.client.gui.animations.TransitionSpec;
 import dev.dov.hack.champ.client.utils.targeting.TargetSelection;
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import dev.dov.hack.champ.client.utils.strings.Concat;
 import dev.dov.hack.champ.client.gfx.ImageDecoder;
 import dev.dov.hack.champ.client.gfx.device.RenderDevice;
@@ -564,7 +565,7 @@ public final class HudRenderer {
             target = hovered;
             targetChangedAtNanos = now;
         }
-        boolean retained = target != null && target.isAlive() && target.getEntityWorld() == client.world
+        boolean retained = target != null && !Teams.protects(target) && target.isAlive() && target.getEntityWorld() == client.world
                 && now - targetChangedAtNanos <= 2_000_000_000L;
         if (!retained) {
             target = null;

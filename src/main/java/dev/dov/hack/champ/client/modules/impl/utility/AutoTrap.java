@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.modules.impl.utility;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import dev.dov.hack.champ.client.init.CatalogText;
 import dev.dov.hack.champ.client.event.Subscribe;
 import dev.dov.hack.champ.client.event.input.HotbarKeyEvent;
@@ -467,7 +468,7 @@ public class AutoTrap extends Module {
     }
 
     private boolean isCurrentTargetValid(LivingEntity entity) {
-        return entity != null && entity.isAlive() && client.player.squaredDistanceTo(entity) <= MathHelper.square(targetRange());
+        return entity != null && !Teams.protects(entity) && entity.isAlive() && client.player.squaredDistanceTo(entity) <= MathHelper.square(targetRange());
     }
 
     private double targetRange() {

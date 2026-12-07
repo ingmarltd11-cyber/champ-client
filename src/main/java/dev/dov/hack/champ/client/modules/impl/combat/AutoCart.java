@@ -231,6 +231,10 @@ public class AutoCart extends Module {
             canUse = rotations().isRotationReady();
         }
         if (!canUse) return;
+        if (placementStep == PLACE_CART && railPosition != null && Teams.nearTeammate(Vec3d.ofCenter(railPosition), 14)) {
+            finishSequence(false);
+            return;
+        }
         event.addClick();
         if (controlState == null) {
             rotations().acknowledgeRotation();

@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.handlers.rotation;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import dev.dov.hack.champ.client.modules.internals.SilentAim;
 
 import dev.dov.hack.champ.client.ChampClient;
@@ -188,7 +189,7 @@ public final class RotationManager extends ClientHandler {
     }
 
     boolean aimAt(RotationRequest request, LivingEntity entity, AimPointSettings targeting, RotationSettings settings) {
-        if (!canUpdate(request)) return false;
+        if (!canUpdate(request) || Teams.protects(entity)) return false;
         Vec3d point = request.targetPoint(entity, targeting, targetTickDelta(settings)).orElse(null);
         if (point == null) return false;
         updateTarget(request, point, entity, settings);
@@ -259,7 +260,7 @@ public final class RotationManager extends ClientHandler {
         updateTick++;
         if (activeScope != null || activeRequest == null || !activeRequest.isActive()) return;
         if (!activeRequest.returning() && activeRequest.refreshedTick() < updateTick - 1) release(activeRequest);
-        updateRotation();
+        if (activeRequest != null) updateRotation();
     }
 
     @Subscribe(priority = EventPriority.HIGHEST)
@@ -324,6 +325,10 @@ public final class RotationManager extends ClientHandler {
     }
 
     private void updateRotation() {
+        if (Teams.protects(activeRequest.target())) {
+            clearRequest();
+            return;
+        }
         RotationSettings settings = activeRequest.settings();
         Rotation current = settings != null && settings.visibility() == RotationVisibility.SILENT && silentActive ? currentRotation : playerRotation();
         Rotation desired = activeRequest.returning() ? playerRotation().relativeTo(current) : activeRequest.desiredRotation();

@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.mixin;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import dev.dov.hack.champ.client.ChampClient;
 import dev.dov.hack.champ.client.event.EventBus;
 import dev.dov.hack.champ.client.event.input.HandleInputEvent;
@@ -104,6 +105,10 @@ public class MinecraftClientMixin {
         if (player != null) {
             Entity target = crosshairTarget != null && crosshairTarget.getType() == HitResult.Type.ENTITY
                     ? ((EntityHitResult) crosshairTarget).getEntity() : null;
+            if (Teams.protects(target)) {
+                callback.setReturnValue(false);
+                return;
+            }
             AttackAttemptEvent event = new AttackAttemptEvent(player, target);
             event.post();
             if (event.cancelled) {

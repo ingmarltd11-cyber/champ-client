@@ -19,6 +19,7 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import java.util.concurrent.ThreadLocalRandom;
@@ -126,6 +127,10 @@ public class AutoClicker extends Module {
     private void onFrameStart(FrameStartEvent event) {
         if (owner != client.player) reset();
         if (!ready()) {
+            reset();
+            return;
+        }
+        if (client.crosshairTarget instanceof EntityHitResult hit && Teams.protects(hit.getEntity())) {
             reset();
             return;
         }

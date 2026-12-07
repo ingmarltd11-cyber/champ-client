@@ -721,7 +721,7 @@ public class AutoMace extends Module {
         if (!(((EntityHitResult) client.crosshairTarget).getEntity() instanceof LivingEntity target)) {
             return null;
         }
-        return !target.isAlive() || target.isRemoved() ? null : target;
+        return Teams.protects(target) || !target.isAlive() || target.isRemoved() ? null : target;
     }
 
     private int selectMace(boolean commit) {

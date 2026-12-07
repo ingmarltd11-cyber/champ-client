@@ -120,7 +120,7 @@ public class Backtrack extends Module {
     @Subscribe
     private synchronized void onAttack(EntityAttackEvent.Pre event) {
         if (isOutsideWorld() || MinecraftRenderState.isConnectedToLocalServer(client)) return;
-        if (!(event.getTarget() instanceof LivingEntity target) || !target.isAlive()) return;
+        if (!(event.getTarget() instanceof LivingEntity target) || Teams.protects(target) || !target.isAlive()) return;
         if (trackedTarget != null) {
             if (trackedTarget == target) return;
             clearTrackedTarget();
@@ -195,7 +195,7 @@ public class Backtrack extends Module {
     }
 
     private boolean isTrackedTargetValid() {
-        return trackedTarget != null && trackedTarget.isAlive() && !trackedTarget.isRemoved()
+        return trackedTarget != null && !Teams.protects(trackedTarget) && trackedTarget.isAlive() && !trackedTarget.isRemoved()
                 && itemWhitelist.acceptsHeldItem() && hotbarWhitelist.permitsCurrentSlot();
     }
 

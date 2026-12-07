@@ -844,6 +844,10 @@ public class AutoAnchor extends Module {
     }
 
     private void explodeAnchor() {
+        if (Teams.nearTeammate(Vec3d.ofCenter(anchorPosition), 10)) {
+            finishSequence();
+            return;
+        }
         int existingCharges = chargeCount(anchorPosition);
         if (existingCharges <= 0) {
             if (glowstoneStartActive) return;

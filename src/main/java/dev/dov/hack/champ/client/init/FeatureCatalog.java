@@ -22,6 +22,7 @@ public final class FeatureCatalog {
             new FeatureDefinition("Crystal Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.CrystalAura::new, module -> module.initSettings()),
             new FeatureDefinition("Block ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.BlockESP::new, module -> module.initSettings()),
             new FeatureDefinition("Storage ESP", ModuleCategory.RENDER, dev.dov.hack.champ.client.modules.impl.render.StorageESP::new, module -> module.initSettings()),
+            new FeatureDefinition("Teams", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.Teams::new, module -> module.initSettings()),
             new FeatureDefinition("Clutch", ModuleCategory.WORLD, dev.dov.hack.champ.client.modules.impl.world.Clutch::new, module -> module.initSettings()),
             new FeatureDefinition("Kill Aura", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.SilentAura::new, module -> module.initSettings()),
             new FeatureDefinition("Breach Swap", ModuleCategory.COMBAT, dev.dov.hack.champ.client.modules.impl.combat.BreachSwap::new, module -> module.initSettings()),

@@ -149,7 +149,7 @@ public class AutoCrystal extends Module {
         if (!InventoryItems.holdsInEitherHand(Items.END_CRYSTAL)) return;
         if (!(client.crosshairTarget instanceof EntityHitResult hit)
                 || !(hit.getEntity() instanceof EndCrystalEntity crystal)
-                || crystal.isRemoved() || !crystal.isAlive()) return;
+                || crystal.isRemoved() || !crystal.isAlive() || Teams.nearTeammate(crystal.getEntityPos(), 12)) return;
         if (!breakTimer.hasElapsedTicks(sampleDelayTicks(breakDelay))) return;
         if (!event.hasClicks() && !rollFailure()) event.addClick();
         breakTimer.reset();
@@ -370,7 +370,7 @@ public class AutoCrystal extends Module {
         if (client.player == null || client.world == null) return false;
         double squaredRange = range * range;
         for (PlayerEntity player : client.world.getPlayers()) {
-            if (player != client.player && player.isDead() && client.player.squaredDistanceTo(player) < squaredRange) return true;
+            if (player != client.player && !Teams.protects(player) && player.isDead() && client.player.squaredDistanceTo(player) < squaredRange) return true;
         }
         return false;
     }

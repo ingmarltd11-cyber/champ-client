@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.utils.targeting;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import static dev.dov.hack.champ.client.MinecraftAccess.CLIENT;
 
 import dev.dov.hack.champ.client.modules.internals.Targets;
@@ -97,7 +98,7 @@ public class EntityPredicates {
         PlayerEntity nearest = null;
         double nearestSquaredDistance = Double.MAX_VALUE;
         for (PlayerEntity player : CLIENT.world.getPlayers()) {
-            if (player == CLIENT.player || player.isDead() || player.isSpectator()) {
+            if (player == CLIENT.player || Teams.protects(player) || player.isDead() || player.isSpectator()) {
                 continue;
             }
             double squaredDistance = CLIENT.player.squaredDistanceTo(player);
@@ -129,7 +130,7 @@ public class EntityPredicates {
     }
 
     private static boolean isLivingCandidate(LivingEntity entity) {
-        return entity != CLIENT.player && !entity.isDead();
+        return entity != CLIENT.player && !Teams.protects(entity) && !entity.isDead();
     }
 
     

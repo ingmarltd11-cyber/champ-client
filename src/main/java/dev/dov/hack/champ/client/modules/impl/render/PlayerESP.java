@@ -1,5 +1,6 @@
 package dev.dov.hack.champ.client.modules.impl.render;
 
+import dev.dov.hack.champ.client.modules.impl.combat.Teams;
 import static dev.dov.hack.champ.client.init.CatalogText.literal;
 
 import dev.dov.hack.champ.client.ChampClient;
@@ -112,7 +113,7 @@ public class PlayerESP extends Module {
         int borderColor = 0xff000000;
         float stroke = 0.5f;
         for (Entity entity : client.world.getEntities()) {
-            if (!(entity instanceof PlayerEntity player)) {
+            if (!(entity instanceof PlayerEntity player) || Teams.protects(player)) {
                 continue;
             }
             boolean self = player == client.player;

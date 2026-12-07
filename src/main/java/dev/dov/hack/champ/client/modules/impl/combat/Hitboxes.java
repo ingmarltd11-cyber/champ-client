@@ -55,7 +55,7 @@ public class Hitboxes extends Module {
     @Subscribe
     private void onHitbox(EntityHitboxEvent event) {
         Entity entity = event.getEntity();
-        if (!entityTypes.accepts(entity)) {
+        if (Teams.protects(entity) || !entityTypes.accepts(entity)) {
             return;
         }
         Box box = baseBoundingBox(entity).expand((double) entity.getTargetingMargin());
