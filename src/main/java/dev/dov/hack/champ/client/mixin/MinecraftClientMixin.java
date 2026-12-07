@@ -36,6 +36,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import dev.dov.hack.champ.client.modules.impl.combat.AutoClicker;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -109,6 +111,14 @@ public class MinecraftClientMixin {
                 callback.cancel();
             }
         }
+    }
+
+    @ModifyArg(method = "handleInputEvents", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MinecraftClient;handleBlockBreaking(Z)V"), index = 0)
+    private boolean champ$miningInput(boolean pressed) {
+        if (ChampClient.eventsDisabled || ChampClient.ModuleManager == null) return pressed;
+        var clicker = (AutoClicker) ChampClient.ModuleManager.findFeature(AutoClicker.class);
+        return clicker == null ? pressed : clicker.miningInput(pressed);
     }
 
     @Inject(method = "handleBlockBreaking", at = @At("HEAD"), cancellable = true)

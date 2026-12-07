@@ -229,6 +229,8 @@ public final class NameRegistry {
     }
 
     private static String createId(Module Module) {
+        // Keep existing profiles and bindings valid after the display-name change.
+        if (Module instanceof dev.dov.hack.champ.client.modules.impl.combat.SilentAura) return Concat.shortHash("Silent Aura");
         return Concat.shortHash(Module.getName());
     }
 

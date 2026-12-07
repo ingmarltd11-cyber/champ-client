@@ -33,7 +33,7 @@ public final class SilentAura extends Module {
     private long nextClick;
 
     public SilentAura() {
-        super(new ModuleInfo("Silent Aura", "Aim and attack while the activation input is held.", ModuleCategory.COMBAT));
+        super(new ModuleInfo("Kill Aura", "Aim and attack while the activation input is held.", ModuleCategory.COMBAT));
     }
 
     @Override public void postInitialize() {

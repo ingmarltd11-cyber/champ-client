@@ -99,7 +99,7 @@ public final class ModuleConfig implements AutoCloseable {
                 continue;
             }
             JsonObject entry = new JsonObject();
-            entry.addProperty("name", Concat.shortHash(feature.getName()));
+            entry.addProperty("name", NameRegistry.id(feature));
             entry.addProperty("enabled", feature.persistsEnabledState() && feature.isEnabled());
             entry.addProperty("keybind", feature.getKey().toString());
             entry.addProperty("hold", feature.isHoldMode());
@@ -354,7 +354,7 @@ public final class ModuleConfig implements AutoCloseable {
             return null;
         }
         for (Module feature : clientState.features().getFeatures()) {
-            if (feature.getName() != null && hash.equals(Concat.shortHash(feature.getName()))) {
+            if (feature.getName() != null && hash.equals(NameRegistry.id(feature))) {
                 return feature;
             }
         }

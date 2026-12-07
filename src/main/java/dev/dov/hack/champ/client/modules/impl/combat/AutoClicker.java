@@ -14,8 +14,14 @@ import dev.dov.hack.champ.client.settings.ChoiceSetting;
 import dev.dov.hack.champ.client.settings.FloatRangeSetting;
 import dev.dov.hack.champ.client.settings.HotbarSlotsSetting;
 import dev.dov.hack.champ.client.settings.ItemListSetting;
-import dev.dov.hack.champ.client.utils.CooldownTimer;
-import dev.dov.hack.champ.client.utils.MathRng;
+import dev.dov.hack.champ.client.settings.IntSetting;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoClicker extends Module {
     private static final CharSequence randomizationOption2 = CatalogText.literal("None");
@@ -26,22 +32,26 @@ public class AutoClicker extends Module {
     private static HotbarSlotsSetting hotbarWhitelist;
     private static BooleanSetting requireClick;
     private static BooleanSetting breakBlocks;
-    private CooldownTimer clickRateTimer;
-    private CooldownTimer burstTimer;
-    private int burstClickCount;
-    private long nextClickMillis;
-    private double intervalScale;
-    private double currentClicksPerSecond;
-    private double targetClicksPerSecond;
-    private long nextRateChangeMillis;
-    private double previousIntervalMillis;
-    private int similarIntervalCount;
+    private final ChoiceSetting buttons = new ChoiceSetting("Click Buttons", "Left", "Left", "Right", "Both");
+    private final IntSetting rightCps = new IntSetting("Right CPS", 8, 1, 20, " CPS");
+    private final IntSetting breakDelay = new IntSetting("Break Start Delay", 2, 0, 20, " ticks");
+    private final IntSetting variation = new IntSetting("Timing Variation", 15, 0, 80, "%");
+    private final IntSetting jitter = new IntSetting("Jitter", 0, 0, 20, " x 0.1 degrees");
+    private final BooleanSetting entityOnly = new BooleanSetting("Left Click Entities Only", false);
+    private final BooleanSetting waitCooldown = new BooleanSetting("Wait For Attack Cooldown", false);
+    private long nextLeft;
+    private long nextRight;
+    private BlockPos miningTarget;
+    private int miningSince;
+    private ClientPlayerEntity owner;
+    private float yawOffset;
+    private float pitchOffset;
 
     public AutoClicker() {
-        super(new ModuleInfo(CatalogText.literal("Auto Clicker"), CatalogText.literal("Clicks the attack button for you"), ModuleCategory.COMBAT, false));
+        super(new ModuleInfo(CatalogText.literal("Auto Clicker"), CatalogText.literal("Automatically clicks the selected mouse buttons"), ModuleCategory.COMBAT));
     }
 
-    
+
     public static void appendBootstrapSettings(AutoClicker Module) {
         CatalogSettings.append(Module, cps);
         CatalogSettings.append(Module, randomization);
@@ -49,6 +59,13 @@ public class AutoClicker extends Module {
         CatalogSettings.append(Module, hotbarWhitelist);
         CatalogSettings.append(Module, requireClick);
         CatalogSettings.append(Module, breakBlocks);
+        CatalogSettings.append(Module, Module.buttons);
+        CatalogSettings.append(Module, Module.rightCps);
+        CatalogSettings.append(Module, Module.breakDelay);
+        CatalogSettings.append(Module, Module.variation);
+        CatalogSettings.append(Module, Module.jitter);
+        CatalogSettings.append(Module, Module.entityOnly);
+        CatalogSettings.append(Module, Module.waitCooldown);
     }
 
     public static CharSequence bootstrapRandomizationOption() { return randomizationOption; }
@@ -65,97 +82,100 @@ public class AutoClicker extends Module {
 
     @Override
     public void postInitialize() {
-        clickRateTimer = new CooldownTimer();
-        burstTimer = new CooldownTimer();
-        intervalScale = 0.85;
-        cps.setAllowOutOfRange(true);
-        requireClick.description(CatalogText.literal("Only click while the attack button is held"));
-        breakBlocks.description(CatalogText.literal("Keep clicking while breaking a block"));
-        randomization.description(CatalogText.literal("None clicks at a fixed rate in the middle of the CPS range"));
-        cps.tooltip(CatalogText.literal("Timing"));
-        randomization.tooltip(CatalogText.literal("Timing"));
-        itemWhitelist.tooltip(CatalogText.literal("Conditions"));
-        hotbarWhitelist.tooltip(CatalogText.literal("Conditions"));
+        requireClick.description("Only repeat a button while its binding is held");
+        breakBlocks.description("Continue mining after aiming at the same block for the start delay");
+        breakDelay.setVisibilityPredicate(v -> breakBlocks.getValue() && !buttons.isSelected("Right"));
+        rightCps.setVisibilityPredicate(v -> !buttons.isSelected("Left"));
+        variation.setVisibilityPredicate(v -> !randomization.isSelected("None"));
     }
 
-    
-    @Override
-    public void onEnable() {
-        super.onEnable();
-        try {
-            Class.forName(CooldownTimer.class.getName(), true, CooldownTimer.class.getClassLoader());
-        } catch (ClassNotFoundException failure) {
-            throw new IllegalStateException("Resolved class initialization failed", failure);
-        }
-        java.util.Objects.requireNonNull(clickRateTimer, "object reference is null").reset();
-        try {
-            Class.forName(FloatRangeSetting.class.getName(), true, FloatRangeSetting.class.getClassLoader());
-        } catch (ClassNotFoundException failure) {
-            throw new IllegalStateException("Resolved class initialization failed", failure);
-        }
-        float initialRate = java.util.Objects.requireNonNull(cps, "object reference is null").sampleGaussian();
-        targetClicksPerSecond = initialRate;
-        currentClicksPerSecond = initialRate;
-        nextRateChangeMillis = 0L;
-        nextClickMillis = 0L;
-        try {
-            Class.forName(CooldownTimer.class.getName(), true, CooldownTimer.class.getClassLoader());
-        } catch (ClassNotFoundException failure) {
-            throw new IllegalStateException("Resolved class initialization failed", failure);
-        }
-        java.util.Objects.requireNonNull(burstTimer, "object reference is null").reset();
-        burstClickCount = 0;
+    @Override public void onDisable() {
+        reset();
+        super.onDisable();
     }
+
+    private void reset() {
+        if (owner != null && (yawOffset != 0 || pitchOffset != 0)) applyJitter(0);
+        owner = null;
+        miningTarget = null;
+        nextLeft = nextRight = 0;
+    }
+
+    private boolean ready() {
+        return !isOutsideWorld() && MinecraftRenderState.getScreen() == null && client.currentScreen == null
+            && client.isWindowFocused() && client.player.isAlive() && !client.player.isSpectator()
+            && !client.player.isUsingItem() && client.interactionManager != null
+            && itemWhitelist.acceptsHeldItem() && hotbarWhitelist.permitsCurrentSlot();
+    }
+
+    public boolean miningInput(boolean pressed) {
+        if (!isEnabled() || !ready() || buttons.isSelected("Right") || !breakBlocks.getValue()
+            || entityOnly.getValue() || (requireClick.getValue() && !pressed)
+            || !(client.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            miningTarget = null;
+            return pressed;
+        }
+        if (!hit.getBlockPos().equals(miningTarget)) {
+            miningTarget = hit.getBlockPos();
+            miningSince = client.player.age;
+        }
+        return client.player.age - miningSince >= breakDelay.getValue();
+    }
+
     @Subscribe
     private void onFrameStart(FrameStartEvent event) {
-        long now = System.nanoTime() / 1_000_000L;
-        if (shouldSuppressClick()) {
-            nextClickMillis = Math.max(nextClickMillis, now);
+        if (owner != client.player) reset();
+        if (!ready()) {
+            reset();
             return;
         }
-        if (now < nextClickMillis) return;
-        client.attackCooldown = 0;
-        KeyBindingAccessor attack = (KeyBindingAccessor) client.options.attackKey;
-        attack.setTimesPressed(attack.getTimesPressed() + 1);
-        nextClickMillis = Math.max(nextClickMillis, now - 40L) + computeClickIntervalMillis();
+        owner = client.player;
+        long now = System.nanoTime();
+        HitResult.Type target = client.crosshairTarget == null ? HitResult.Type.MISS : client.crosshairTarget.getType();
+        boolean clicked = false;
+        if (!buttons.isSelected("Right") && (!requireClick.getValue() || client.options.attackKey.isPressed())
+            && target != HitResult.Type.BLOCK && (!entityOnly.getValue() || target == HitResult.Type.ENTITY)
+            && (!waitCooldown.getValue() || owner.getAttackCooldownProgress(0) >= 1) && now >= nextLeft) {
+            client.attackCooldown = 0;
+            queueClick(client.options.attackKey);
+            nextLeft = now + interval((cps.getLower() + cps.getUpper()) / 2.0, true);
+            clicked = true;
+        }
+        if (!buttons.isSelected("Left") && (!requireClick.getValue() || client.options.useKey.isPressed()) && now >= nextRight) {
+            queueClick(client.options.useKey);
+            nextRight = now + interval(rightCps.getValue(), false);
+            clicked = true;
+        }
+        if (clicked || jitter.getValue() == 0 && (yawOffset != 0 || pitchOffset != 0)) {
+            applyJitter(clicked ? jitter.getValue() : 0);
+        }
     }
 
-    private boolean shouldSuppressClick() {
-        return isOutsideWorld() || MinecraftRenderState.getScreen() != null
-                || client.player.isUsingItem() || client.interactionManager == null
-                || (!breakBlocks.getValue() && client.interactionManager.isBreakingBlock())
-                || (requireClick.getValue() && !client.options.attackKey.isPressed())
-                || !itemWhitelist.acceptsHeldItem() || !hotbarWhitelist.permitsCurrentSlot();
+    private static void queueClick(KeyBinding binding) {
+        var key = (KeyBindingAccessor) binding;
+        key.setTimesPressed(key.getTimesPressed() + 1);
     }
 
-    private long computeClickIntervalMillis() {
-        if (randomization.isSelected(randomizationOption2)) {
-            return (long) (2000.0 / (cps.getLower() + cps.getUpper()));
+    private long interval(double rate, boolean left) {
+        var random = ThreadLocalRandom.current();
+        double multiplier = 1;
+        if (!randomization.isSelected("None")) {
+            if (left) rate = cps.sampleGaussian();
+            double noise = randomization.isSelected("Normal") ? random.nextDouble() - random.nextDouble() : random.nextDouble(-1, 1);
+            if (randomization.isSelected("Extra Plus") && random.nextDouble() < 0.15) noise = random.nextDouble(1, 2);
+            multiplier += noise * variation.getValue() / 100.0;
         }
-        if (clickRateTimer.hasElapsedMillis((double) nextRateChangeMillis)) {
-            targetClicksPerSecond = cps.sampleGaussian();
-            nextRateChangeMillis = (long) (2500.0 + MathRng.random.nextDouble() * 3500.0);
-            clickRateTimer.reset();
-        }
-        currentClicksPerSecond += (targetClicksPerSecond - currentClicksPerSecond) * 0.05;
-        currentClicksPerSecond = Math.max(cps.getLower(), Math.min(cps.getUpper(), currentClicksPerSecond));
-        double nominalInterval = 1000.0 / currentClicksPerSecond;
-        double scaledInterval = nominalInterval * intervalScale;
-        double interval = scaledInterval + MathRng.random.nextGaussian() * scaledInterval * 0.2
-                - Math.log(1.0 - MathRng.random.nextDouble()) * scaledInterval * 0.1;
-        if (MathRng.random.nextDouble() < 0.04) {
-            interval += 140.0 + MathRng.random.nextDouble() * 260.0;
-        }
-        interval = Math.max(scaledInterval * 0.55, interval);
-        double similarityThreshold = scaledInterval * 0.3;
-        if (Math.abs(interval - previousIntervalMillis) < similarityThreshold && ++similarIntervalCount >= 5) {
-            interval += 60.0 + MathRng.random.nextDouble() * 100.0;
-            similarIntervalCount = 0;
-        } else if (Math.abs(interval - previousIntervalMillis) >= similarityThreshold) {
-            similarIntervalCount = 0;
-        }
-        previousIntervalMillis = interval;
-        intervalScale = Math.max(0.5, Math.min(1.1, intervalScale + (nominalInterval - interval) / nominalInterval * 0.03));
-        return (long) interval;
+        return Math.max(50_000_000L, (long) (1_000_000_000L * multiplier / Math.clamp(rate, 1, 20)));
+    }
+
+    private void applyJitter(int strength) {
+        var random = ThreadLocalRandom.current();
+        float amplitude = strength / 10f;
+        float nextYaw = (random.nextFloat() * 2 - 1) * amplitude;
+        float basePitch = MathHelper.clamp(owner.getPitch() - pitchOffset, -90, 90);
+        owner.setYaw(owner.getYaw() - yawOffset + nextYaw);
+        owner.setPitch(MathHelper.clamp(basePitch + (random.nextFloat() * 2 - 1) * amplitude, -90, 90));
+        pitchOffset = owner.getPitch() - basePitch;
+        yawOffset = nextYaw;
     }
 }
