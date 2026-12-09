@@ -40,6 +40,7 @@ public class Scaffold extends Module {
     private static ChoiceSetting listType;
     private static RegistryListSetting<Block> blocks =
         new ScaffoldBlockListSetting(CatalogText.literal("Blocks Selection"), () -> Registries.BLOCK);
+    private final BlatantScaffold blatant = new BlatantScaffold();
     private ScaffoldController scaffoldController;
     private static String conditionsSection;
     private static String listTypeSection;
@@ -62,7 +63,18 @@ public class Scaffold extends Module {
         listType.tooltip(listTypeSection);
         if (blocksSection == null) blocksSection = "Blocks";
         blocks.tooltip(blocksSection);
+        mode.setOptions(java.util.List.of(modeOption, "Blatant"));
+        pitchCheck.setVisibilityPredicate(value -> mode.isSelected(modeOption));
         settings.addAll(scaffoldController.getSettings());
+        blatant.addSettings(settings, value -> mode.isSelected("Blatant"));
+        mode.onChange(() -> {
+            blatant.reset();
+            scaffoldController.reset();
+            if (isEnabled()) {
+                DeferredActionQueue.finish(this, false);
+                rotations().release(this);
+            }
+        });
     }
 
     @Override
@@ -119,6 +131,7 @@ public class Scaffold extends Module {
         } catch (ClassNotFoundException failure) {
             throw new IllegalStateException("Resolved class initialization failed", failure);
         }
+        blatant.reset();
         controller.reset();
         super.onEnable();
     }
@@ -144,6 +157,7 @@ public class Scaffold extends Module {
     @Subscribe
     private void onPlayerInput(PlayerInputEvent event) {
         if (mode.isSelected(modeOption)) scaffoldController.onPlayerInput(event);
+        else if (mode.isSelected("Blatant")) blatant.input(event);
     }
 
     @Subscribe
@@ -169,6 +183,11 @@ public class Scaffold extends Module {
     @Subscribe
     private void onBlockInteract(BlockInteractEvent.Post event) {
         if (mode.isSelected(modeOption)) scaffoldController.onBlockInteract(event);
+    }
+
+    @Subscribe
+    private void onTick(dev.dov.hack.champ.client.event.lifecycle.ClientTickEvent event) {
+        if (mode.isSelected("Blatant")) blatant.tick();
     }
 
     public static void appendBootstrapSettings(Scaffold Module) {

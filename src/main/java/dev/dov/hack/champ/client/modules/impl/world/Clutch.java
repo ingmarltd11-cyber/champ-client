@@ -5,6 +5,7 @@ import dev.dov.hack.champ.client.event.lifecycle.ClientTickEvent;
 import dev.dov.hack.champ.client.modules.Module;
 import dev.dov.hack.champ.client.modules.ModuleCategory;
 import dev.dov.hack.champ.client.modules.ModuleInfo;
+import dev.dov.hack.champ.client.modules.ModuleManager;
 import dev.dov.hack.champ.client.settings.BooleanSetting;
 import dev.dov.hack.champ.client.settings.ChoiceSetting;
 import dev.dov.hack.champ.client.settings.IntSetting;
@@ -71,6 +72,8 @@ public final class Clutch extends Module {
         if (limit.getValue() && placements >= Math.clamp(maxBlocks.getValue(), 1, 64)) return;
         if (player.age - lastAttempt <= Math.clamp(delay.getValue(), 0, 20)) return;
         if (player.isOnGround() || player.getVelocity().y >= 0) return;
+
+        if (ModuleManager.find(Scaffold.class).map(Module::isEnabled).orElse(false)) return;
 
         var inventory = player.getInventory();
         int original = inventory.getSelectedSlot();
