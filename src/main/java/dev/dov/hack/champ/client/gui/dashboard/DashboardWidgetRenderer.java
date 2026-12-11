@@ -8,9 +8,10 @@ public final class DashboardWidgetRenderer {
     public DashboardWidgetRenderer(DashboardPainter painter) { this.painter = painter; }
 
     public void section(float x, float y, float width, float height, float headerHeight, CharSequence title) {
-        painter.backdropPanel(x, y, width, height, 8.0f, -234091508, 0.0f, 0);
-        painter.panel(x, y, width, headerHeight, 6.0f, -15000805, 1.0f, -14079703);
-        painter.text(FontAsset.INTER, title, x + 15.0f, y + 10.0f, 13.0f, -4144960);
+        painter.panel(x, y, width, height, 8, DashboardColors.SURFACE, 1, DashboardColors.EDGE);
+        painter.roundedRect(x + 1, y + headerHeight, width - 2, 1, 0, DashboardColors.EDGE);
+        painter.roundedRect(x + 12, y + 11, 3, headerHeight - 22, 1.5f, DashboardColors.ACCENT);
+        painter.text(FontAsset.INTER_SEMI_BOLD, title, x + 24, y + 9, 15, -1);
     }
 
     public void borderedPanel(float x, float y, float width, float height, float radius, int fill, int border) {

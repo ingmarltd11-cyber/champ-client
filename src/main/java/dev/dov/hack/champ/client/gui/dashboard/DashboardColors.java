@@ -1,6 +1,12 @@
 package dev.dov.hack.champ.client.gui.dashboard;
 
 public final class DashboardColors {
+    public static final int SURFACE = 0xff142127;
+    public static final int RAISED = 0xff203137;
+    public static final int EDGE = 0xff35494f;
+    public static final int ACCENT = 0xff83e4c4;
+    public static final int MUTED = 0xffafc5c6;
+
     private DashboardColors() {
     }
 

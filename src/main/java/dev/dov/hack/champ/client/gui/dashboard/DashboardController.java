@@ -92,8 +92,6 @@ public final class DashboardController {
     private static final String ENABLED_PROPERTY = "enabled";
     private static final String CATEGORY_TINT_ID = "sidebar/ModuleCategory";
     private static final String CATEGORY_TINT_PROPERTY = "tint";
-    private static final String SIDEBAR_APP_PREFIX = "sidebar/app/";
-    private static final String APP_TINT_PROPERTY = "tint";
     private static final String CONFIGS_NAV_LABEL = "Configs";
     private static final String FRIENDS_NAV_LABEL = "Friends";
     private static final String OVERLAYS_NAV_LABEL = "Overlays";
@@ -183,10 +181,6 @@ public final class DashboardController {
     private static final String PRESS_KEY_LABEL = "Press a key...";
     private static final String SIDEBAR_CATEGORY_INPUT_ID = "sidebar/ModuleCategory";
     private static final String SIDEBAR_MODULE_INPUT_PREFIX = "sidebar/Module/";
-    private static final String SIDEBAR_CONFIGS_INPUT_ID = "sidebar/configs";
-    private static final String SIDEBAR_FRIENDS_INPUT_ID = "sidebar/friends";
-    private static final String SIDEBAR_OVERLAYS_INPUT_ID = "sidebar/overlays";
-    private static final String SIDEBAR_HUD_EDITOR_INPUT_ID = "sidebar/hud-editor";
     private static final String AUTOSAVE_CONFIG_ID = "_autosave";
     private static final String FRIEND_SEARCH_INPUT_ID = "friends/search";
     private static final String FRIEND_NAME_INPUT_ID = "friends/name";
@@ -470,9 +464,13 @@ public final class DashboardController {
     private final List<FeatureRow> sidebarRows;
     private final Map<ModuleCategory, Float> categoryOpenness;
     private final Map<ModuleCategory, Float> categoryHeadingY;
+    private boolean browsingModules = true;
+    private int directoryPage;
+    private static final int DIRECTORY_PAGE_SIZE = 24;
+    private static final UiRect PREVIOUS_MODULES = new UiRect(1620, 966, 112, 42);
+    private static final UiRect NEXT_MODULES = new UiRect(1744, 966, 112, 42);
     private float sidebarScroll;
     private float sidebarContentHeight;
-    private float sidebarFooterY;
     private final List<ConfigCard> configCards;
     private final Map<String, TextureView> serverIcons;
     private String activeConfigId;
@@ -567,7 +565,6 @@ public final class DashboardController {
         mouseX = -1.0f;
         mouseY = -1.0f;
         sidebarIndicatorY = 212.0f;
-        sidebarFooterY = DashboardLayout.contentHeight();
         previousFrameNanos = System.nanoTime();
         openedAtNanos = System.nanoTime();
         pageChangedAtNanos = System.nanoTime();
@@ -749,7 +746,7 @@ public final class DashboardController {
 
         float backgroundProgress = Math.min(1.0f, progress(openedAtNanos, 160));
         renderer.drawBackdrop(renderer.halfResolutionBackdrop, 0.0f, 0.0f, width, height, 0.0f, backgroundProgress * closingOpacity);
-        renderer.drawRoundedRect(0.0f, 0.0f, width, height, 0.0f, DashboardColors.multiplyAlpha(0x8c000000, backgroundProgress * closingOpacity));
+        renderer.drawRoundedRect(0.0f, 0.0f, width, height, 0.0f, DashboardColors.multiplyAlpha(0xb20b151a, backgroundProgress * closingOpacity));
 
         float sidebarProgress = easedProgress(openedAtNanos, 220);
         localOffsetY = 4.0f * (1.0f - sidebarProgress);
@@ -831,8 +828,8 @@ public final class DashboardController {
     
     private void layoutSidebarRows() {
         sidebarRows.clear();
-        sidebarScroll = Math.max(0.0f, Math.min(sidebarScroll, Math.max(0.0f, sidebarContentHeight - DashboardLayout.availableContentHeight() + 40.0f)));
-        float y = 147.0f - sidebarScroll;
+        sidebarScroll = Math.max(0.0f, Math.min(sidebarScroll, Math.max(0.0f, sidebarContentHeight - DashboardLayout.CATEGORY_HEIGHT + 40.0f)));
+        float y = DashboardLayout.CATEGORY_TOP + 7 - sidebarScroll;
         boolean searching = isModuleSearchActive();
         for (ModuleCategory moduleCategory : NameRegistry.categories()) {
             List<Module> features = searching ? filteredFeatures(moduleCategory)
@@ -850,7 +847,7 @@ public final class DashboardController {
             }
             y += rowsHeight + 12.0f * openness;
         }
-        sidebarContentHeight = y + sidebarScroll - 147.0f;
+        sidebarContentHeight = y + sidebarScroll - (DashboardLayout.CATEGORY_TOP + 7);
     }
 
     private DashboardCanvasPainter painter(UiRenderer renderer) {
@@ -862,13 +859,16 @@ public final class DashboardController {
 
     
     private void renderSidebar(UiRenderer renderer) {
-        painter(renderer).backdropPanel(30.0f, 30.0f, 270.0f, 1020.0f, 12.0f, -653521908, 0.0f, 0);
-        painter(renderer).roundedIcon(DashboardIcon.SIDEBAR_GLOW, 30.0f, 30.0f, 270.0f, 80.0f, 12.0f, 1.0f, -1);
-        painter(renderer).icon(DashboardIcon.LOGO, 143.0f, 48.0f, 44.0f, 44.0f, 1.0f, -1);
-        float opacity = Math.max(0.0f, Math.min(1.0f, openingOpacity * layerOpacity));
-        renderer.drawRoundedRect(renderX(30.0f), renderY(110.0f), renderSize(270.0f), renderSize(940.0f), renderSize(6.0f), renderSize(6.0f), renderSize(12.0f), renderSize(12.0f), DashboardColors.multiplyAlpha(100663295, opacity), renderSize(1.0f), DashboardColors.multiplyAlpha(452984831, opacity));
-        painter(renderer).text(FontAsset.INTER_SEMI_BOLD, CATEGORIES_LABEL, 42.0f, 122.0f, 11.0f, -2130706433);
-        renderer.pushScissor(renderX(30.0f), renderY(140.0f), renderSize(270.0f), renderSize(DashboardLayout.availableContentHeight()));
+        DashboardCanvasPainter canvas = painter(renderer);
+        canvas.panel(30, 30, 270, 1020, 10, DashboardColors.SURFACE, 1, DashboardColors.EDGE);
+        canvas.icon(DashboardIcon.LOGO, 47, 49, 36, 36, 1, -1);
+        canvas.text(FontAsset.INTER_SEMI_BOLD, "Champ", 94, 51, 26, -1);
+        for (Destination destination : Destination.values()) {
+            renderDestination(renderer, destination);
+        }
+        drawRule(renderer, 46, 266, 238, 1, DashboardColors.EDGE);
+        canvas.text(FontAsset.INTER_SEMI_BOLD, CATEGORIES_LABEL, 48, 281, 12, DashboardColors.MUTED);
+        renderer.pushScissor(renderX(30), renderY(DashboardLayout.CATEGORY_TOP), renderSize(270), renderSize(DashboardLayout.CATEGORY_HEIGHT));
         ModuleCategory heading = null;
         for (FeatureRow row : sidebarRows) {
             if (row.Module() == null) {
@@ -881,19 +881,49 @@ public final class DashboardController {
             float enabled = animations.tween(UiId.ROOT.child(SIDEBAR_MODULE_PREFIX + NameRegistry.id(row.Module())), ENABLED_PROPERTY, row.Module().isEnabled() ? 1.0f : 0.0f, row.Module().isEnabled() ? 1.0f : 0.0f, TransitionSpec.DURATION_160_MS);
             float previousOpacity = layerOpacity;
             layerOpacity *= row.visibility();
-            painter(renderer).text(FontAsset.INTER, row.Module().getName(), 63.0f, row.y() + 8.0f, 14.0f, selected ? -1 : DashboardColors.interpolate(1090519039, -1275068417, enabled));
+            if (selected) painter(renderer).roundedRect(52, row.y() + 1, 232, 30, 4, DashboardColors.RAISED);
+            painter(renderer).text(FontAsset.INTER, row.Module().getName(), 63.0f, row.y() + 8.0f, 14.0f, selected ? -1 : DashboardColors.interpolate(DashboardColors.MUTED, DashboardColors.ACCENT, enabled));
             if (selected) {
-                painter(renderer).roundedRect(270.0f, sidebarIndicatorY, 6.0f, 6.0f, 3.0f, DashboardColors.multiplyAlpha(-1, row.visibility()));
+                painter(renderer).roundedRect(270.0f, sidebarIndicatorY, 6.0f, 6.0f, 3.0f, DashboardColors.ACCENT);
             }
             layerOpacity = previousOpacity;
         }
         renderer.popScissor();
-        sidebarFooterY = DashboardLayout.contentHeight();
-        drawRule(renderer, 31.0f, sidebarFooterY - 12.0f, 268.0f, 1.0f, -13421773);
-        renderSidebarLink(renderer, 42.0f, sidebarFooterY, CONFIGS_NAV_LABEL, DashboardIcon.CONFIGS, page == DashboardPage.CONFIGS);
-        renderSidebarLink(renderer, 42.0f, sidebarFooterY + 52.0f, FRIENDS_NAV_LABEL, DashboardIcon.FRIENDS, page == DashboardPage.FRIENDS);
-        renderSidebarLink(renderer, 42.0f, sidebarFooterY + 104.0f, OVERLAYS_NAV_LABEL, DashboardIcon.OVERLAYS, page == DashboardPage.OVERLAYS);
-        renderSidebarLink(renderer, 42.0f, sidebarFooterY + 156.0f, MODIFY_HUD_NAV_LABEL, DashboardIcon.MODIFY_HUD, false);
+    }
+
+    private enum Destination {
+        MODULES(MODULES_LABEL, DashboardIcon.MANAGER, DashboardPage.Module),
+        CONFIGS(CONFIGS_NAV_LABEL, DashboardIcon.CONFIGS, DashboardPage.CONFIGS),
+        FRIENDS(FRIENDS_NAV_LABEL, DashboardIcon.FRIENDS, DashboardPage.FRIENDS),
+        SCRIPTS(SCRIPTS_TITLE, DashboardIcon.SCRIPTS, DashboardPage.SCRIPTS),
+        OVERLAYS(OVERLAYS_NAV_LABEL, DashboardIcon.OVERLAYS, DashboardPage.OVERLAYS),
+        HUD(MODIFY_HUD_NAV_LABEL, DashboardIcon.MODIFY_HUD, null);
+
+        final String label;
+        final DashboardIcon icon;
+        final DashboardPage page;
+        final UiRect bounds;
+        final String inputId;
+
+        Destination(String label, DashboardIcon icon, DashboardPage page) {
+            this.label = label;
+            this.icon = icon;
+            this.page = page;
+            bounds = new UiRect(42 + ordinal() % 2 * 126, 104 + ordinal() / 2 * 52, 120, 45);
+            inputId = "navigation/" + name();
+        }
+    }
+
+    private void renderDestination(UiRenderer renderer, Destination destination) {
+        UiRect r = destination.bounds;
+        boolean active = destination.page == page || destination == Destination.SCRIPTS && page == DashboardPage.EDITOR;
+        boolean hovered = r.contains(mouseX, mouseY);
+        DashboardCanvasPainter canvas = painter(renderer);
+        canvas.panel(r.x(), r.y(), r.width(), r.height(), 6,
+                active ? 0xff25473f : hovered ? DashboardColors.EDGE : DashboardColors.RAISED,
+                1, active ? DashboardColors.ACCENT : DashboardColors.EDGE);
+        canvas.icon(destination.icon, r.x() + 10, r.y() + 15, 15, 15, 1, active ? DashboardColors.ACCENT : DashboardColors.MUTED);
+        canvas.text(FontAsset.INTER_SEMI_BOLD, destination.label, r.x() + 31, r.y() + 14, 14, active ? DashboardColors.ACCENT : -1);
     }
 
     private void renderCategoryHeading(UiRenderer renderer, float x, float y, float width, float height, CharSequence label, DashboardIcon icon, boolean selected, boolean chevron) {
@@ -906,20 +936,16 @@ public final class DashboardController {
         if (chevron) painter(renderer).icon(DashboardIcon.CHEVRON, x + width - 27.0f, y + 13.0f, 14.0f, 14.0f, 1.0f, iconColor);
     }
 
-    private void renderSidebarLink(UiRenderer renderer, float x, float y, String label, DashboardIcon icon, boolean selected) {
-        float target = selected ? 1.0f : 0.0f;
-        float tint = animations.tween(UiId.ROOT.child(SIDEBAR_APP_PREFIX + label), APP_TINT_PROPERTY, target, target, TransitionSpec.DURATION_160_MS);
-        if (tint > 0.001f) painter(renderer).roundedRect(x, y, 246.0f, 40.0f, 8.0f, DashboardColors.multiplyAlpha(268435455, tint));
-        painter(renderer).text(FontAsset.INTER, label, x + 12.0f, y + 12.0f, 14.0f, DashboardColors.interpolate(-1275068417, -1, tint));
-        painter(renderer).icon(icon, x + 214.0f, y + 10.0f, 20.0f, 20.0f, 1.0f, DashboardColors.interpolate(-5000269, -1, tint));
-    }
-
     private static final String SELF_DESTRUCT_ID = "internals/self-destruct";
     private static UiRect selfDestructBounds() { return new UiRect(354, 86, 220, 40); }
 
     private void renderModulePage(UiRenderer renderer) {
+        if (browsingModules) {
+            renderModuleDirectory(renderer);
+            return;
+        }
         layoutSettings();
-        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 52.0f, 8.0f, -435418100, 0.0f, 0);
+        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 52.0f, 8.0f, DashboardColors.SURFACE, 1.0f, DashboardColors.EDGE);
         renderModuleSearch(renderer);
         CharSequence title = moduleHeaderName();
         float titleWidth = painter(renderer).textWidth(FontAsset.INTER, title, 14.0f);
@@ -947,6 +973,73 @@ public final class DashboardController {
         renderSettingsRows(renderer);
     }
 
+    private List<Module> directoryModules() {
+        List<Module> modules = new ArrayList<>();
+        for (ModuleCategory category : NameRegistry.categories()) {
+            if (isModuleSearchActive()) modules.addAll(filteredFeatures(category));
+            else if (expandedCategory == null || expandedCategory == category) modules.addAll(NameRegistry.features(category));
+        }
+        directoryPage = Math.clamp(directoryPage, 0, Math.max(0, (modules.size() - 1) / DIRECTORY_PAGE_SIZE));
+        return modules;
+    }
+
+    private static UiRect directoryCard(int slot) {
+        return new UiRect(352 + slot % 3 * 508, 158 + slot / 3 * 98, 494, 84);
+    }
+
+    private void renderModuleDirectory(UiRenderer renderer) {
+        DashboardCanvasPainter canvas = painter(renderer);
+        canvas.panel(330, 30, 1560, 1020, 10, DashboardColors.SURFACE, 1, DashboardColors.EDGE);
+        renderModuleSearch(renderer);
+        List<Module> modules = directoryModules();
+        CharSequence title = isModuleSearchActive() ? "Search results" : expandedCategory == null ? MODULES_LABEL : expandedCategory.name;
+        canvas.text(FontAsset.INTER_SEMI_BOLD, title, 352, 102, 27, -1);
+        int start = directoryPage * DIRECTORY_PAGE_SIZE;
+        int end = Math.min(start + DIRECTORY_PAGE_SIZE, modules.size());
+        for (int i = start; i < end; i++) {
+            Module module = modules.get(i);
+            UiRect r = directoryCard(i - start);
+            renderCardBackground(renderer, "directory/" + NameRegistry.id(module), r.x(), r.y(), r.width(), r.height(), false);
+            canvas.icon(categoryIcon(module.getCategory()), r.x() + 16, r.y() + 18, 19, 19, 1, DashboardColors.MUTED);
+            canvas.text(FontAsset.INTER_SEMI_BOLD, module.getName(), r.x() + 48, r.y() + 14, 18, -1);
+            canvas.text(FontAsset.INTER, module.getCategory().name, r.x() + 48, r.y() + 48, 14, DashboardColors.MUTED);
+            if (module.canEnable()) {
+                String status = module.isEnabled() ? "Enabled" : "Disabled";
+                new DashboardWidgetRenderer(canvas).rightAlignedText(FontAsset.INTER, status,
+                        r.right() - 16, r.y() + 48, 14, module.isEnabled() ? DashboardColors.ACCENT : DashboardColors.MUTED);
+            }
+        }
+        if (modules.isEmpty()) canvas.text(FontAsset.INTER, "No modules found", 352, 178, 16, DashboardColors.MUTED);
+        if (modules.size() <= DIRECTORY_PAGE_SIZE) return;
+        canvas.text(FontAsset.INTER, (start + 1) + " - " + end + " / " + modules.size(), 352, 978, 15, DashboardColors.MUTED);
+        renderDirectoryButton(canvas, PREVIOUS_MODULES, "Previous", start > 0);
+        renderDirectoryButton(canvas, NEXT_MODULES, "Next", end < modules.size());
+    }
+
+    private void renderDirectoryButton(DashboardCanvasPainter canvas, UiRect r, String label, boolean enabled) {
+        canvas.panel(r.x(), r.y(), r.width(), r.height(), 6, DashboardColors.RAISED, 1,
+                enabled && r.contains(mouseX, mouseY) ? DashboardColors.ACCENT : DashboardColors.EDGE);
+        new DashboardWidgetRenderer(canvas).centeredText(FontAsset.INTER, label,
+                r.x() + r.width() / 2, r.y() + 12, 14, enabled ? -1 : DashboardColors.MUTED);
+    }
+
+    private void handleDirectoryInput() {
+        List<Module> modules = directoryModules();
+        int start = directoryPage * DIRECTORY_PAGE_SIZE;
+        int end = Math.min(start + DIRECTORY_PAGE_SIZE, modules.size());
+        for (int i = start; i < end; i++) {
+            Module module = modules.get(i);
+            if (ui.interact("directory/" + NameRegistry.id(module), directoryCard(i - start)).clicked()) {
+                expandedCategory = module.getCategory();
+                selectFeature(module);
+                setModuleSearch("");
+                return;
+            }
+        }
+        if (start > 0 && ui.interact("directory/previous", PREVIOUS_MODULES).clicked()) directoryPage--;
+        if (end < modules.size() && ui.interact("directory/next", NEXT_MODULES).clicked()) directoryPage++;
+    }
+
     private void renderOverlaysPage(UiRenderer renderer) {
         new DashboardWidgetRenderer(painter(renderer)).section(330.0f, 30.0f, 1560.0f, 398.0f, 36.0f, OVERLAYS_LABEL);
         painter(renderer).text(FontAsset.INTER, OVERLAYS_DESCRIPTION, 346.0f, 78.0f, 12.5f, -2130706433);
@@ -960,7 +1053,7 @@ public final class DashboardController {
     }
 
     private void renderFriendsPage(UiRenderer renderer) {
-        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
+        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 10.0f, DashboardColors.SURFACE, 1.0f, DashboardColors.EDGE);
         renderPageHeader(renderer, FRIENDS_TITLE, FRIENDS_DESCRIPTION, FRIEND_SEARCH_PLACEHOLDER, false);
         List<String> friends = filteredFriends();
         new DashboardWidgetRenderer(painter(renderer)).rightAlignedText(FontAsset.INTER, friends.size() + FRIEND_COUNT_SUFFIX, 1866.0f, 123.0f, 13.0f, 1728053247);
@@ -984,7 +1077,7 @@ public final class DashboardController {
     }
 
     private void renderScriptsPage(UiRenderer renderer) {
-        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
+        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 10.0f, DashboardColors.SURFACE, 1.0f, DashboardColors.EDGE);
         renderPageHeader(renderer, SCRIPTS_TITLE, SCRIPTS_DESCRIPTION, SCRIPT_SEARCH_PLACEHOLDER, true);
         renderSegmentedControl(renderer, SCRIPT_SEGMENT_ID, 354.0f, 112.0f, 164.0f, 37.0f, publicScripts, PUBLIC_SEGMENT_LABEL, PRIVATE_SEGMENT_LABEL, true);
         List<ScriptCard> scripts = filteredScripts();
@@ -997,7 +1090,7 @@ public final class DashboardController {
     }
 
     private void renderEditorPage(UiRenderer renderer) {
-        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
+        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 10.0f, DashboardColors.SURFACE, 1.0f, DashboardColors.EDGE);
         drawRule(renderer, 330.0f, 95.0f, 1560.0f, 1.0f, -14408668);
         painter(renderer).roundedRect(354.0f, 47.0f, 32.0f, 32.0f, 8.0f, 234881023);
         painter(renderer).icon(DashboardIcon.EDITOR_SCRIPT, 361.0f, 54.0f, 18.0f, 18.0f, 1.0f, -1);
@@ -1175,7 +1268,7 @@ public final class DashboardController {
     }
 
     private void renderConfigsPage(UiRenderer renderer) {
-        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 12.0f, -234091508, 1.0f, -14408668);
+        painter(renderer).backdropPanel(330.0f, 30.0f, 1560.0f, 1020.0f, 10.0f, DashboardColors.SURFACE, 1.0f, DashboardColors.EDGE);
         renderPageHeader(renderer, CONFIGS_TITLE, CONFIGS_DESCRIPTION, CONFIG_SEARCH_PLACEHOLDER, false);
         renderSegmentedControl(renderer, CONFIG_SEGMENT_ID, 354.0f, 112.0f, 190.0f, 37.0f, !browsePublicConfigs, YOUR_CONFIGS_LABEL, BROWSE_CONFIGS_LABEL, 104.0f, true, configsAvailable());
         List<ConfigCard> cards = filteredConfigs();
@@ -1693,10 +1786,10 @@ public final class DashboardController {
     private void renderSlider(UiRenderer renderer, UiId id, float x, float y, float width, float height, float value) {
         float visual = animations.spring(id, SLIDER_VISUAL_VALUE, value, value, SpringSpec.CRITICAL_10_HZ);
         visual = Math.max(0.0f, Math.min(1.0f, visual));
-        painter(renderer).roundedRect(x, y, width, height, 3.5f, 536870911);
+        painter(renderer).roundedRect(x, y, width, height, 3.5f, DashboardColors.EDGE);
         float thumb = DashboardLayout.sliderThumbCenter(x, width, 16.0f, visual);
-        painter(renderer).roundedRect(x, y, thumb - x, height, 3.5f, -4144960);
-        painter(renderer).roundedRect(thumb - 8.0f, y - 1.0f, 16.0f, 9.0f, 2.0f, -4144960);
+        painter(renderer).roundedRect(x, y, thumb - x, height, 3.5f, DashboardColors.ACCENT);
+        painter(renderer).roundedRect(thumb - 8.0f, y - 1.0f, 16.0f, 9.0f, 4.5f, 0xffdcfff2);
     }
 
     private float[] rangeTextGeometry(FloatRangeSetting setting, float x) {
@@ -1728,12 +1821,12 @@ public final class DashboardController {
     private void renderRangeSlider(UiRenderer renderer, UiId id, float x, float y, float width, float height, float lower, float upper) {
         float visualLower = DashboardLayout.clampFraction(animations.spring(id, SLIDER_VISUAL_MINIMUM, lower, lower, SpringSpec.CRITICAL_10_HZ));
         float visualUpper = DashboardLayout.clampFraction(animations.spring(id, SLIDER_VISUAL_MAXIMUM, upper, upper, SpringSpec.CRITICAL_10_HZ));
-        painter(renderer).roundedRect(x, y, width, height, 3.5f, 536870911);
+        painter(renderer).roundedRect(x, y, width, height, 3.5f, DashboardColors.EDGE);
         float left = DashboardLayout.sliderThumbCenter(x, width, 16.0f, visualLower);
         float right = DashboardLayout.sliderThumbCenter(x, width, 16.0f, Math.max(visualLower, visualUpper));
-        painter(renderer).roundedRect(left, y, Math.max(0.0f, right - left), height, 3.5f, -4144960);
-        painter(renderer).roundedRect(left - 8.0f, y - 1.0f, 16.0f, 9.0f, 2.0f, -4144960);
-        painter(renderer).roundedRect(right - 8.0f, y - 1.0f, 16.0f, 9.0f, 2.0f, -4144960);
+        painter(renderer).roundedRect(left, y, Math.max(0.0f, right - left), height, 3.5f, DashboardColors.ACCENT);
+        painter(renderer).roundedRect(left - 8.0f, y - 1.0f, 16.0f, 9.0f, 4.5f, 0xffdcfff2);
+        painter(renderer).roundedRect(right - 8.0f, y - 1.0f, 16.0f, 9.0f, 4.5f, 0xffdcfff2);
     }
 
     private String settingKeyLabel(KeybindSetting setting) {
@@ -2392,19 +2485,13 @@ public final class DashboardController {
     }
 
     private void renderNewCard(UiRenderer renderer, float x, float y, float width, float height, String label) {
-        painter(renderer).roundedRect(x, y, width, height, 10.0f, 100663295);
-        for (float offset = 10.0f; offset < width - 10.0f; offset += 16.0f) {
-            float dash = Math.min(9.0f, width - 10.0f - offset);
-            drawRule(renderer, x + offset, y, dash, 1.0f, 536870911);
-            drawRule(renderer, x + offset, y + height - 1.0f, dash, 1.0f, 536870911);
-        }
-        for (float offset = 10.0f; offset < height - 10.0f; offset += 16.0f) {
-            float dash = Math.min(9.0f, height - 10.0f - offset);
-            drawRule(renderer, x, y + offset, 1.0f, dash, 536870911);
-            drawRule(renderer, x + width - 1.0f, y + offset, 1.0f, dash, 536870911);
-        }
-        painter(renderer).icon(DashboardIcon.PLUS, x + 234.5f, y + 46.0f, 24.0f, 24.0f, 1.0f, -1);
-        new DashboardWidgetRenderer(painter(renderer)).centeredText(FontAsset.INTER, label, x + 246.5f, y + 82.0f, 14.0f, -1929379841);
+        boolean hovered = containsPointer(x, y, width, height);
+        DashboardCanvasPainter canvas = painter(renderer);
+        canvas.panel(x, y, width, height, 8, hovered ? DashboardColors.RAISED : DashboardColors.SURFACE,
+                1, hovered ? DashboardColors.ACCENT : DashboardColors.EDGE);
+        canvas.icon(DashboardIcon.PLUS, x + width / 2 - 11, y + height / 2 - 23, 22, 22, 1, DashboardColors.ACCENT);
+        new DashboardWidgetRenderer(canvas).centeredText(FontAsset.INTER_SEMI_BOLD, label,
+                x + width / 2, y + height / 2 + 8, 14, DashboardColors.ACCENT);
     }
 
     private List<String> filteredFriends() {
@@ -2430,7 +2517,7 @@ public final class DashboardController {
     private void renderCardBackground(UiRenderer renderer, String id, float x, float y, float width, float height, boolean selected) {
         float target = containsPointer(x, y, width, height) ? 1.0f : 0.0f;
         float hover = animations.tween(UiId.ROOT.child(id), CARD_HOVER_PROPERTY, target, target, TransitionSpec.DURATION_140_MS);
-        painter(renderer).panel(x, y, width, height, 10.0f, 150994943, 1.0f, DashboardColors.interpolate(selected ? 536870911 : 268435455, 872415231, hover));
+        painter(renderer).panel(x, y, width, height, 8.0f, DashboardColors.RAISED, 1.0f, DashboardColors.interpolate(selected ? DashboardColors.ACCENT : DashboardColors.EDGE, DashboardColors.MUTED, hover));
     }
 
     private void renderPageHeader(UiRenderer renderer, String title, String description, String placeholder, boolean upload) {
@@ -2513,8 +2600,8 @@ public final class DashboardController {
         float left = x + padding + thumbSize * 0.5f;
         float right = x + width - padding - thumbSize * 0.5f;
         float center = left + (right - left) * position;
-        painter(renderer).roundedRect(x, y, width, height, height * 0.5f, DashboardColors.interpolate(536870911, 1308622847, position));
-        painter(renderer).roundedRect(center - thumbWidth * 0.5f, y + (height - thumbSize) * 0.5f, thumbWidth, thumbSize, thumbSize * 0.5f, DashboardColors.interpolate(-2130706433, -4144960, position));
+        painter(renderer).roundedRect(x, y, width, height, height * 0.5f, DashboardColors.interpolate(DashboardColors.EDGE, DashboardColors.ACCENT, position));
+        painter(renderer).roundedRect(center - thumbWidth * 0.5f, y + (height - thumbSize) * 0.5f, thumbWidth, thumbSize, thumbSize * 0.5f, DashboardColors.interpolate(DashboardColors.MUTED, DashboardColors.SURFACE, position));
     }
 
     private void drawGlyph(UiRenderer renderer, int glyph, float x, float y, float size, int color) {
@@ -2626,10 +2713,10 @@ public final class DashboardController {
             processQueuedKeyboard();
             return;
         }
-        boolean sidebarHovered = mouseY >= 140.0f && mouseY < 140.0f + DashboardLayout.availableContentHeight()
+        boolean sidebarHovered = mouseY >= DashboardLayout.CATEGORY_TOP && mouseY < DashboardLayout.CATEGORY_TOP + DashboardLayout.CATEGORY_HEIGHT
                 && mouseX >= 30.0f && mouseX <= 300.0f;
         if (sidebarHovered && Math.abs(ui.input().verticalScroll()) > 0.0) {
-            float maximum = Math.max(0.0f, sidebarContentHeight - DashboardLayout.availableContentHeight() + 40.0f);
+            float maximum = Math.max(0.0f, sidebarContentHeight - DashboardLayout.CATEGORY_HEIGHT + 40.0f);
             sidebarScroll = Math.max(0.0f, Math.min(maximum, sidebarScroll - (float) ui.input().verticalScroll() * 40.0f));
         }
         if (sidebarHovered) {
@@ -2637,6 +2724,7 @@ public final class DashboardController {
                 if (row.Module() == null) {
                     UiId id = UiId.ROOT.child(SIDEBAR_CATEGORY_INPUT_ID).child(row.moduleCategory().name);
                     if (ui.interact(id, new UiRect(42.0f, row.y(), 246.0f, 40.0f)).clicked()) {
+                        openModuleDirectory();
                         expandedCategory = expandedCategory == row.moduleCategory() ? null : row.moduleCategory();
                         changePage(DashboardPage.Module);
                     }
@@ -2652,21 +2740,22 @@ public final class DashboardController {
                 }
             }
         }
-        if (ui.interact(SIDEBAR_CONFIGS_INPUT_ID, new UiRect(42.0f, sidebarFooterY, 246.0f, 40.0f)).clicked()) {
-            copiesSourceId = null;
-            if (ChampClient.ModuleConfig != null) ChampClient.ModuleConfig.saveAsync(AUTOSAVE_CONFIG_ID);
-            requestRefresh();
-            changePage(DashboardPage.CONFIGS);
-        }
-        if (ui.interact(SIDEBAR_FRIENDS_INPUT_ID, new UiRect(42.0f, sidebarFooterY + 52.0f, 246.0f, 40.0f)).clicked()) {
-            changePage(DashboardPage.FRIENDS);
-        }
-        if (ui.interact(SIDEBAR_OVERLAYS_INPUT_ID, new UiRect(42.0f, sidebarFooterY + 104.0f, 246.0f, 40.0f)).clicked()) {
-            changePage(DashboardPage.OVERLAYS);
-        }
-        if (ui.interact(SIDEBAR_HUD_EDITOR_INPUT_ID, new UiRect(42.0f, sidebarFooterY + 156.0f, 246.0f, 40.0f)).clicked()) {
-            MinecraftRenderState.setScreen(new HudEditorScreen());
-            return;
+        for (Destination destination : Destination.values()) {
+            if (!ui.interact(destination.inputId, destination.bounds).clicked()) continue;
+            if (destination == Destination.HUD) {
+                MinecraftRenderState.setScreen(new HudEditorScreen());
+                return;
+            }
+            if (destination == Destination.CONFIGS) {
+                copiesSourceId = null;
+                if (ChampClient.ModuleConfig != null) ChampClient.ModuleConfig.saveAsync(AUTOSAVE_CONFIG_ID);
+                requestRefresh();
+            }
+            if (destination == Destination.MODULES) {
+                expandedCategory = null;
+                openModuleDirectory();
+            }
+            changePage(destination.page);
         }
         if (easedProgress(pageChangedAtNanos, 220) >= 0.98f) {
             ui.pushClip(new UiRect(330.0f, 30.0f, 1560.0f, 1020.0f));
@@ -2722,7 +2811,20 @@ public final class DashboardController {
         return NameRegistry.assignBinding(bindingFeature, key) != AssignmentResult.RESERVED;
     }
 
+    private void openModuleDirectory() {
+        browsingModules = true;
+        directoryPage = 0;
+        openChoice = null;
+        openColorPicker = null;
+        openRegistryPicker = null;
+        capturingBind = false;
+        textFocus = TextInputFocus.NONE;
+        settingRows.clear();
+        settingSections.clear();
+    }
+
     private void selectFeature(Module Module) {
+        browsingModules = false;
         if (selectedFeature != Module) anchorTab = AnchorTab.GENERAL;
         selectedFeature = Module;
         openColorPicker = null;
@@ -2732,6 +2834,7 @@ public final class DashboardController {
 
     private void setModuleSearch(String value) {
         moduleSearch = value;
+        directoryPage = 0;
         sidebarScroll = 0.0f;
         if (value.isEmpty()) textFocus = TextInputFocus.NONE;
     }
@@ -3841,6 +3944,10 @@ public final class DashboardController {
         if (textFocus == TextInputFocus.MODULE_SEARCH && ui.input().wasPressed(InputKey.MOUSE_LEFT.code())
                 && !header.contains(mouseX, mouseY)) textFocus = TextInputFocus.NONE;
         if (ui.interact(MODULE_SEARCH_ID, header).clicked()) textFocus = TextInputFocus.MODULE_SEARCH;
+        if (browsingModules) {
+            handleDirectoryInput();
+            return;
+        }
         if (selectedFeature != null) {
             if (selectedFeature instanceof SelfDestruct) {
                 if (ui.interact(SELF_DESTRUCT_ID, selfDestructBounds()).clicked() && confirmConfigAction(SELF_DESTRUCT_ID))

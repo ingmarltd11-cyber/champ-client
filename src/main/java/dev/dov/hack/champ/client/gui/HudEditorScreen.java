@@ -26,12 +26,12 @@ import net.minecraft.util.math.MathHelper;
 
 public final class HudEditorScreen extends ClientScreen {
     private static final int GRID_MAJOR_INTERVAL = 10;
-    private static final int GRID_COLOR = 184549375;
-    private static final int GRID_MAJOR_COLOR = 419430399;
-    private static final int BACKGROUND_COLOR = -1476395008;
-    private static final int OUTLINE_COLOR = 1509949439;
-    private static final int ACTIVE_OUTLINE_COLOR = -1;
-    private static final int GUIDE_COLOR = -11756801;
+    private static final int GRID_COLOR = 0x1679ada6;
+    private static final int GRID_MAJOR_COLOR = 0x4279ada6;
+    private static final int BACKGROUND_COLOR = 0xb20b151a;
+    private static final int OUTLINE_COLOR = 0x7fafc5c6;
+    private static final int ACTIVE_OUTLINE_COLOR = 0xffdcfff2;
+    private static final int GUIDE_COLOR = 0xff83e4c4;
     private static final float SNAP_DISTANCE = 8.0F;
     private static final String HUD_TITLE = "Modify HUD";
     private static final String AUTOSAVE_PROFILE = "_autosave";
@@ -99,6 +99,12 @@ public final class HudEditorScreen extends ClientScreen {
         renderer.drawBackdrop(renderer.halfResolutionBackdrop, 0.0F, 0.0F, width, height, 0.0F, 1.0F);
         renderer.drawRoundedRect(0.0F, 0.0F, width, height, 0.0F, BACKGROUND_COLOR);
         drawGrid(renderer, width, height);
+        String hint = "Drag to move   /   Alt: free placement   /   Arrows: nudge   /   Shift: larger steps";
+        float fontSize = Math.min(9, width / 48);
+        float hintWidth = renderer.measureText(FontAsset.INTER, hint, fontSize);
+        float hintX = (width - hintWidth) / 2;
+        renderer.drawRoundedRect(hintX - 7, height - 23, hintWidth + 14, 17, 4, 0xff203137);
+        renderer.drawText(FontAsset.INTER, hint, hintX, height - 19, fontSize, 0xffdcfff2);
         HudRenderer.INSTANCE.prepareHudFrame(renderer);
         for (HudModule Module : enabledElements()) {
             HudElement element = (HudElement) Module;
@@ -167,7 +173,7 @@ public final class HudEditorScreen extends ClientScreen {
         float textWidth = renderer.measureText(FontAsset.INTER_SEMI_BOLD, name, fontSize);
         float labelHeight = 18.0F * scale;
         float labelY = Math.max(3.0F, y - 20.0F * scale);
-        renderer.drawRoundedRect(x, labelY, textWidth + 12.0F * scale, labelHeight, 4.0F * scale, -267119596);
+        renderer.drawRoundedRect(x, labelY, textWidth + 12.0F * scale, labelHeight, 4.0F * scale, 0xff203137);
         float fontHeight = renderer.measureFontHeight(FontAsset.INTER_SEMI_BOLD, fontSize);
         renderer.drawText(FontAsset.INTER_SEMI_BOLD, name, x + 6.0F * scale, labelY + (labelHeight - fontHeight) * 0.5F, fontSize, -1);
     }
