@@ -7,16 +7,9 @@ public final class DashboardLayout {
     }
 
     
-    public static float contentHeight() {
-        return 842.0f;
-    }
+    public static final float CATEGORY_TOP = 304;
+    public static final float CATEGORY_HEIGHT = 1038 - CATEGORY_TOP;
 
-    
-    public static float availableContentHeight() {
-        return contentHeight() - 20.0f - 140.0f;
-    }
-
-    
     public static UiRect moduleCard(int index) {
         return new UiRect(346.0f + index % 3 * 509.0f, 102.0f + index / 3 * 74.0f, 493.0f, 63.0f);
     }
